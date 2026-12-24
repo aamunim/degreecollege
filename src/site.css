@@ -124,13 +124,14 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
   .nav .wrap > ul button, .nav .wrap > ul a { width: 100%; } .nav li ul { position: static; box-shadow: none; }
   .front, .two-col, .apply .wrap { grid-template-columns: minmax(0, 1fr); gap: 40px; } .four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .footer-grid { grid-template-columns: 1fr 1fr; }
   .services { grid-template-columns: repeat(3, minmax(0, 1fr)); } .services a { padding: 18px 6px 14px; } .services a:nth-child(4) { border-left: 0; } .services a:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .door-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .topline-contact { display: none; } .topline .wrap { justify-content: space-between; }
 }
 @media (max-width: 760px) {
   .three, .fields, .application dl, .news-grid, .apply ol { grid-template-columns: minmax(0, 1fr); } .cards.four { gap: 28px 18px; }
   .masthead .btn { display: none; } .masthead .wrap { padding: 12px 0; } .brand { gap: 12px; } .brand .logo { width: 50px; height: 50px; } .brand strong { font-size: clamp(1.15rem, 5.6vw, 1.7rem); } .brand em { font-size: .92rem; } .brand small { font-size: .82rem; }
   .section, .apply { padding: 48px 0; } .front { padding: 44px 0 52px; } .services a { font-size: .95rem; } .notices a { gap: 12px; padding: 12px 14px; } .lead-notice { padding: 18px 14px; gap: 14px; } .lead-notice strong { font-size: 1.28rem; }
-  .door { min-height: 340px; width: min(300px, 100%); margin: auto; } .door-row { gap: 24px; } .apply li { display: grid; grid-template-columns: 48px 1fr; } .apply li::before { grid-row: span 2; line-height: 1; }
+  .doors { padding-top: 48px; } .door-row { gap: 10px; } .door { min-height: 218px; padding: 66px 10px 20px; box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 6px #d8c79f; } .door strong { font-size: clamp(1.08rem, 5vw, 1.5rem); } .door p { display: none; } .door span { margin-top: auto; padding-top: 12px; font-size: .92rem; gap: 3px; } .apply li { display: grid; grid-template-columns: 48px 1fr; } .apply li::before { grid-row: span 2; line-height: 1; }
   .news-grid .news:first-child img { flex: none; } .news-grid .news:not(:first-child) img { min-height: 170px; } .news-grid .news:first-child h3 { font-size: 1.5rem; }
   .mosaic { grid-template-columns: 1fr 1fr; grid-auto-rows: 150px; } .mosaic a:first-child { grid-column: 1 / -1; }
   .prose .side { float: none; margin-left: 0; } .application { flex-direction: column; }
