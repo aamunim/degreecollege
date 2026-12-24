@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let env;
 before(async () => {
@@ -40,6 +40,16 @@ test('public content: anyone reads, only admin writes', async () => {
   await assertSucceeds(getDocs(collection(guest(), 'notices')));
   await assertFails(setDoc(doc(as('s1'), 'notices/n'), { title: 'x' }));
   await assertSucceeds(setDoc(doc(as('boss'), 'notices/n'), { title: 'x' }));
+});
+test('visitors can only add one view to a notice', async () => {
+  const ref = (db) => doc(db, 'notices/n');
+  await setDoc(ref(as('boss')), { title: 'x' });
+  await assertSucceeds(updateDoc(ref(guest()), { views: increment(1) }));
+  await assertSucceeds(updateDoc(ref(guest()), { views: increment(1) }));
+  await assertFails(updateDoc(ref(guest()), { views: increment(5) }));
+  await assertFails(updateDoc(ref(guest()), { views: 0 }));
+  await assertFails(updateDoc(ref(guest()), { views: increment(1), title: 'y' }));
+  await assertFails(updateDoc(doc(guest(), 'notices/missing'), { views: 1 }));
 });
 test('nobody can make themselves admin', async () => {
   await assertFails(setDoc(doc(as('s1'), 'admins/s1'), { a: 1 }));

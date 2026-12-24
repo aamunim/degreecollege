@@ -74,6 +74,8 @@ export const starter = {
 
 export const seed = {
   ...starter,
+  // Example counts are for the demo only; a real site starts from zero.
+  notices: starter.notices.map((n, i) => ({ ...n, views: [128, 94, 156, 73, 210, 187][i] })),
   files: [],
   students: [{ id: 's1', name: 'নমুনা শিক্ষার্থী', roll: '1001', program: 'এইচএসসি', session: '2026-27', phone: '' }],
   results: [{

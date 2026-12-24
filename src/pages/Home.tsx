@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CAMPUS } from '../lib/samples';
 import type { Slide } from '../lib/types';
 import { bn, byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
-import { Avatar, DateBadge, Each, Icon, type IconName } from '../ui';
+import { Avatar, DateBadge, Each, Icon, Views, type IconName } from '../ui';
 import { NewsCard, Person } from './Public';
 
 const OFFICIAL: [string, string][] = [
@@ -92,8 +92,8 @@ export function Home() {
           <Title to="/notices" more="সকল নোটিশ">নোটিশ বোর্ড</Title>
           <Each q={{ ...latest, data: all }} empty="এখনো কোনো নোটিশ নেই।">{([first, ...rest]) => (
             <div className="board">
-              <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? 'গুরুত্বপূর্ণ' : 'সর্বশেষ'}</b><strong>{first.title}</strong><small>{first.category}</small></span></Link>
-              <ul className="notices">{rest.slice(0, 6).map((n) => <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{n.title}<small>{n.category}</small></span>{isNew(n.date) && <b className="new">নতুন</b>}</Link></li>)}</ul>
+              <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? 'গুরুত্বপূর্ণ' : 'সর্বশেষ'}</b><strong>{first.title}</strong><small>{first.category}</small></span><Views n={first.views} /></Link>
+              <ul className="notices">{rest.slice(0, 6).map((n) => <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{n.title}<small>{n.category}{isNew(n.date) && <b className="new">নতুন</b>}</small></span><Views n={n.views} /></Link></li>)}</ul>
             </div>
           )}</Each>
         </section>

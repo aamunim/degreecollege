@@ -18,6 +18,12 @@ service cloud.firestore {
       allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && isAdmin();
     }
 
+    // Any visitor may add exactly one to a notice's view count, and change nothing else.
+    match /notices/{id} {
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.get('views', 0) + 1;
+    }
+
     match /students/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow read, write: if isAdmin();

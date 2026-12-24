@@ -8,7 +8,10 @@ export interface Store {
   demo: boolean;
   list<C extends Col>(col: C, filter?: Filter): Promise<Collections[C][]>;
   get<C extends Col>(col: C, id: string): Promise<Collections[C] | null>;
+  /** With an id, fields that are not in `data` (such as a notice's views) are kept. */
   save<C extends Col>(col: C, data: Omit<Collections[C], 'id'>, id?: string): Promise<string>;
+  /** Adds one to a notice's view count. */
+  countView(noticeId: string): Promise<void>;
   remove(col: Col, id: string): Promise<void>;
   apply(data: Omit<Admission, 'id' | 'status' | 'createdAt'>): Promise<string>;
   decideAdmission(id: string, status: Admission['status']): Promise<void>;

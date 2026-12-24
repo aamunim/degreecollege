@@ -1,7 +1,7 @@
 export type Status = 'pending' | 'approved' | 'rejected';
 type Doc = { id: string };
 
-export type Notice = Doc & { title: string; body: string; category: string; date: string; pinned: boolean };
+export type Notice = Doc & { title: string; body: string; category: string; date: string; pinned: boolean; views?: number };
 export type Teacher = Doc & { name: string; designation: string; department: string; kind: 'teacher' | 'staff' | 'retired'; phone: string; email: string; photo: string; order: number };
 export type Course = Doc & { name: string; description: string; seats: number; order: number };
 export type News = Doc & { title: string; body: string; image: string; date: string };

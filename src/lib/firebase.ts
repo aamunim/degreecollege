@@ -4,7 +4,7 @@ import {
   initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth';
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, setDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, limit, orderBy, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore/lite';
 import { loginEmail, trackingCode } from './ids';
 import type { Store } from './store';
@@ -37,11 +37,12 @@ export const firebaseStore: Store = {
   },
   async save(col, data, id) {
     if (id) {
-      await setDoc(doc(db, col, id), data);
+      await setDoc(doc(db, col, id), data, { merge: true });
       return id;
     }
     return (await addDoc(collection(db, col), data)).id;
   },
+  countView: (id) => updateDoc(doc(db, 'notices', id), { views: increment(1) }),
   remove: (col, id) => deleteDoc(doc(db, col, id)),
   async apply(data) {
     const id = trackingCode();

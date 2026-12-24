@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { dateParts, STATUS } from './lib/util';
+import { bn, dateParts, STATUS } from './lib/util';
 import type { Status } from './lib/types';
 
 const PATHS = {
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 100-6 3 3 0 000 6z',
   menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6L6 18', arrow: 'M5 12h14M13 6l6 6-6 6',
   back: 'M19 12H5M11 6l-6 6 6 6', down: 'M6 9l6 6 6-6',
   phone: 'M5 4h4l2 5-3 2a12 12 0 005 5l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z',
@@ -34,6 +35,9 @@ export const DateBadge = ({ iso }: { iso: string }) => {
 };
 export const Avatar = ({ src, name }: { src: string; name: string }) => (
   <div className="arch">{src ? <img src={src} alt={name} /> : <Icon name="person" size={72} />}</div>
+);
+export const Views = ({ n = 0 }: { n?: number }) => (
+  <span className="views" title={`${bn(n)} বার দেখা হয়েছে`}><Icon name="eye" size={18} /><span aria-hidden="true">{bn(n)}</span><span className="sr">{bn(n)} বার দেখা হয়েছে</span></span>
 );
 export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{STATUS[status]}</span>;
 export const Logo = () => <img className="logo" src="/favicon.svg" alt="" width={76} height={76} />;

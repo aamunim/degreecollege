@@ -67,6 +67,22 @@ export function useSession() {
   return session;
 }
 
+/** Counts a notice once per browser session, then lets lists fetch the new number. */
+const seen = new Set<string>();
+export async function countView(id: string) {
+  const key = `seen-${id}`;
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    if (seen.has(id)) return false; // storage blocked: remember until reload
+  }
+  seen.add(id);
+  await store.countView(id);
+  for (const k of cache.keys()) if (k.startsWith('notices/')) cache.delete(k);
+  return true;
+}
+
 /**
  * Full-size photos sit in their own collection so lists only download thumbnails.
  * A photo document never changes (a new upload gets a new id), so the browser keeps a copy.

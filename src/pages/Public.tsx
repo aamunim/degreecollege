@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bn, bnDate, byDate, byOrder, isNew, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
+import { bn, bnDate, byDate, byOrder, countView, isNew, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
 import type { News, Photo, Teacher } from '../lib/types';
-import { Avatar, DateBadge, Each, Icon, Loading, PageFrame } from '../ui';
+import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
 import { ContactLines } from '../Layout';
 
 export const Person = ({ t }: { t: Teacher }) => (
@@ -26,7 +26,7 @@ export function Notices() {
       <div className="filters">{options.map((o) => <button key={o} aria-pressed={o === category} onClick={() => setParams(o ? { category: o } : {})}>{o || 'সকল'}</button>)}</div>
       <Each q={{ ...q, data: q.data?.filter((n) => !category || n.category === category) }} empty="এই বিভাগে কোনো নোটিশ নেই।">{(rows) => (
         <div className="panel"><ul className="notices">{[...rows].sort(byDate).map((n) => (
-          <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{n.title}<small>{n.category}</small></span>{isNew(n.date) && <b className="new">নতুন</b>}</Link></li>
+          <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{n.title}<small>{n.category}{isNew(n.date) && <b className="new">নতুন</b>}</small></span><Views n={n.views} /></Link></li>
         ))}</ul></div>
       )}</Each>
     </PageFrame>
@@ -35,12 +35,18 @@ export function Notices() {
 
 function Article({ col, back }: { col: 'notices' | 'news'; back: string }) {
   const { data, error } = useDoc(col, useParams().id!);
+  const [justCounted, setJustCounted] = useState(false);
+  const noticeId = col === 'notices' ? data?.id : undefined;
+  useEffect(() => {
+    // A failed count must never get in the way of reading the notice.
+    if (noticeId) countView(noticeId).then(setJustCounted, () => {});
+  }, [noticeId]);
   if (error) return <PageFrame title="সমস্যা হয়েছে"><p>তথ্য আনা যায়নি। একটু পরে আবার চেষ্টা করুন।</p></PageFrame>;
   if (data === undefined) return <Loading />;
   if (!data) return <NotFound />;
   return (
     <PageFrame title={data.title}>
-      <article className="prose"><p className="muted">{bnDate(data.date)}{'category' in data && ` · ${data.category}`}</p>
+      <article className="prose"><p className="muted">{bnDate(data.date)}{'category' in data && <> · {data.category} <Views n={(data.views ?? 0) + (justCounted ? 1 : 0)} /></>}</p>
         {'image' in data && data.image && <img src={data.image} alt="" />}<p>{data.body}</p></article>
       <p className="actions"><Link className="btn" to={back}><Icon name="back" size={18} /> সব দেখুন</Link><button className="btn plain" onClick={() => window.print()}>প্রিন্ট করুন</button></p>
     </PageFrame>
