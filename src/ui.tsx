@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { dateParts, STATUS } from './lib/util';
+import type { Status } from './lib/types';
+
+const PATHS = {
+  menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6L6 18', arrow: 'M5 12h14M13 6l6 6-6 6',
+  back: 'M19 12H5M11 6l-6 6 6 6', down: 'M6 9l6 6 6-6',
+  phone: 'M5 4h4l2 5-3 2a12 12 0 005 5l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6', pin: 'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',
+  person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', book: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', exam: 'M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4', award: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8',
+  folder: 'M3 6h7l2 2h9v11H3z', form: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+};
+export type IconName = keyof typeof PATHS;
+export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={PATHS[name]} />
+  </svg>
+);
+
+export const Loading = () => <p className="state" role="status">লোড হচ্ছে…</p>;
+/** Loading, error and empty states for one list. */
+export function Each<T>({ q, empty, children }: { q: { data?: T[]; error?: boolean; reload: () => void }; empty: string; children: (rows: T[]) => ReactNode }) {
+  if (q.error) return <p className="state">তথ্য আনা যায়নি। <button className="link" onClick={q.reload}>আবার চেষ্টা করুন</button></p>;
+  if (!q.data) return <Loading />;
+  return q.data.length ? <>{children(q.data)}</> : <p className="state">{empty}</p>;
+}
+export const More = ({ to, children = 'আরো দেখুন' }: { to: string; children?: ReactNode }) => (
+  <p className="more"><Link className="btn" to={to}>{children} <Icon name="arrow" size={18} /></Link></p>
+);
+export const Section = ({ title, tone = '', children }: { title: string; tone?: string; children: ReactNode }) => (
+  <section className={`section ${tone}`}><div className="wrap"><h2 className="heading">{title}</h2>{children}</div></section>
+);
+export const PageFrame = ({ title, children }: { title: string; children: ReactNode }) => (
+  <><div className="page-title"><div className="wrap"><h1>{title}</h1></div></div><div className="wrap page-body">{children}</div></>
+);
+export const DateBadge = ({ iso }: { iso: string }) => {
+  const d = dateParts(iso);
+  return <time className="badge-date" dateTime={iso}><span>{d.month}</span><b>{d.day}</b><i>{d.year}</i></time>;
+};
+export const Avatar = ({ src, name }: { src: string; name: string }) => (
+  <div className="avatar">{src ? <img src={src} alt={name} /> : <Icon name="person" size={56} />}</div>
+);
+export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{STATUS[status]}</span>;
+export const Logo = () => <img className="logo" src="/favicon.svg" alt="" width={76} height={76} />;
