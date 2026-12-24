@@ -18,7 +18,7 @@ const student: Field = { key: 'studentUid', label: 'শিক্ষার্থ�
 
 export const settingsFields: Field[] = [
   { key: 'name', label: 'কলেজের নাম' }, { key: 'nameEn', label: 'ইংরেজি নাম', optional: true },
-  { key: 'established', label: 'স্থাপিত (সাল)', optional: true }, { key: 'eiin', label: 'EIIN', optional: true },
+  { key: 'tagline', label: 'হোমের মূল বাক্য', optional: true }, { key: 'established', label: 'স্থাপিত (সাল)', optional: true }, { key: 'eiin', label: 'EIIN', optional: true },
   { key: 'phone', label: 'ফোন', optional: true }, { key: 'email', label: 'ইমেইল', optional: true },
   { key: 'address', label: 'ঠিকানা', optional: true },
   { key: 'admissionOpen', label: 'ভর্তির আবেদন চালু', type: 'check' },

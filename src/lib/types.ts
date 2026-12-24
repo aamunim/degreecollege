@@ -22,7 +22,7 @@ export type Admission = Doc & {
 export type AdmissionStatus = Doc & { status: Status };
 export type Settings = Doc & {
   name: string; nameEn: string; address: string; phone: string; email: string; eiin: string; established: string;
-  principalName: string; principalMessage: string; principalPhoto: string;
+  tagline: string; principalName: string; principalMessage: string; principalPhoto: string;
   admissionOpen: boolean;
 };
 

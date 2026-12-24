@@ -17,6 +17,8 @@ export const bnDate = (iso: string) => {
   const { day, month, year } = dateParts(iso);
   return `${day} ${month} ${year}`.trim();
 };
+const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+export const weekday = () => WEEKDAYS[new Date().getDay()];
 export const today = () => new Date().toLocaleDateString('en-CA');
 export const isNew = (iso: string) => {
   const age = Date.now() - new Date(iso).getTime();

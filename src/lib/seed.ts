@@ -1,10 +1,12 @@
+import { portraits, scenes } from './samples';
 import type { Collections, Settings } from './types';
 
 export const defaultSettings: Settings = {
   id: 'site', name: 'হাজী কেরামত আলী ডিগ্রী কলেজ', nameEn: 'Hazi Keramat Ali Degree College',
   // Obvious placeholders, replaced from the admin panel.
   address: 'কলেজের ঠিকানা (নমুনা)', phone: '01XXXXXXXXX', email: 'info@example.com', eiin: 'XXXXXX', established: 'XXXX',
-  principalName: 'অধ্যক্ষের নাম', principalPhoto: '',
+  tagline: 'শিক্ষা, শৃঙ্খলা ও মানবতার পথে',
+  principalName: 'অধ্যক্ষের নাম', principalPhoto: portraits[0],
   principalMessage:
     'আসসালামু আলাইকুম। হাজী কেরামত আলী ডিগ্রী কলেজের ওয়েবসাইটে আপনাকে স্বাগতম। এটি একটি নমুনা বাণী। এডমিন প্যানেলের "কলেজের তথ্য" থেকে অধ্যক্ষের নাম, ছবি ও বাণী বসিয়ে দিন।',
   admissionOpen: true,
@@ -15,7 +17,7 @@ const page = (id: string, title: string, group: 'about' | 'club', order: number)
 });
 const teacher = (n: number, designation: string, department: string, kind: 'teacher' | 'staff' = 'teacher') => ({
   id: `t${n}`, name: kind === 'teacher' ? 'শিক্ষকের নাম' : 'কর্মচারীর নাম', designation, department, kind,
-  phone: '', email: '', photo: '', order: n,
+  phone: '', email: '', photo: kind === 'teacher' ? portraits[(n - 1) % portraits.length] : '', order: n,
 });
 const notice = (id: string, date: string, category: string, title: string, pinned = false) => ({
   id, date, category, title, pinned, body: 'এটি একটি নমুনা নোটিশ। এডমিন প্যানেল থেকে মুছে আসল নোটিশ যোগ করুন।',
@@ -23,6 +25,8 @@ const notice = (id: string, date: string, category: string, title: string, pinne
 const routine = (id: string, program: string, day: string, time: string, subject: string) => ({
   id, program, day, time, subject, teacher: '', room: '১০১',
 });
+
+const photo = (id: string, title: string, date: string, image: string) => ({ id, title, date, image, photoId: '', slider: false });
 
 /** Public sample content. Also offered to an admin whose Firestore is still empty. */
 export const starter = {
@@ -47,9 +51,9 @@ export const starter = {
     notice('n6', '2026-12-06', 'সাধারণ', 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতার নাম নিবন্ধন'),
   ],
   news: [
-    { id: 'w1', date: '2026-12-16', title: 'মহান বিজয় দিবস উদ্‌যাপন', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: '' },
-    { id: 'w2', date: '2026-11-28', title: 'আন্তঃশ্রেণি ফুটবল প্রতিযোগিতা', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: '' },
-    { id: 'w3', date: '2026-10-05', title: 'একাদশ শ্রেণির নবীনবরণ', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: '' },
+    { id: 'w1', date: '2026-12-16', title: 'মহান বিজয় দিবস উদ্‌যাপন', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: scenes.monument },
+    { id: 'w2', date: '2026-11-28', title: 'আন্তঃশ্রেণি ফুটবল প্রতিযোগিতা', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: scenes.football },
+    { id: 'w3', date: '2026-10-05', title: 'একাদশ শ্রেণির নবীনবরণ', body: 'নমুনা সংবাদ। আসল সংবাদ ও ছবি এডমিন প্যানেল থেকে যোগ করুন।', image: scenes.welcome },
   ],
   teachers: [
     teacher(1, 'অধ্যক্ষ', ''), teacher(2, 'সহকারী অধ্যাপক', 'বাংলা'), teacher(3, 'সহকারী অধ্যাপক', 'ইংরেজি'),
@@ -59,11 +63,16 @@ export const starter = {
     routine('r1', 'এইচএসসি', 'রবিবার', '10:00', 'বাংলা'), routine('r2', 'এইচএসসি', 'রবিবার', '10:45', 'ইংরেজি'),
     routine('r3', 'এইচএসসি', 'সোমবার', '10:00', 'আইসিটি'), routine('r4', 'ডিগ্রী (পাস)', 'রবিবার', '11:30', 'রাষ্ট্রবিজ্ঞান'),
   ],
+  gallery: [
+    photo('g1', 'শহীদ দিবসে শ্রদ্ধা', '2026-12-05', scenes.minar), photo('g2', 'কলেজ লাইব্রেরি', '2026-12-04', scenes.library),
+    photo('g3', 'বিজ্ঞানাগার', '2026-12-03', scenes.lab), photo('g4', 'কলেজের পুকুর', '2026-12-02', scenes.pond),
+    photo('g5', 'নবীনবরণ', '2026-12-01', scenes.welcome),
+  ],
 } satisfies Partial<{ [C in keyof Collections]: Collections[C][] }>;
 
 export const seed = {
   ...starter,
-  files: [], gallery: [],
+  files: [],
   students: [{ id: 's1', name: 'নমুনা শিক্ষার্থী', roll: '1001', program: 'এইচএসসি', session: '2026-27', phone: '' }],
   results: [{
     id: 'x1', studentUid: 's1', exam: 'অর্ধ-বার্ষিক পরীক্ষা', year: '2026', gpa: '4.50',

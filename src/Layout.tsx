@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { store } from './lib/store';
-import { bn, byOrder, useList, useSession, useSettings } from './lib/util';
-import { Icon, Logo } from './ui';
+import { bn, bnDate, byOrder, today, useList, useSession, useSettings, weekday } from './lib/util';
+import { Arcade, Icon, Logo } from './ui';
 
 type Item = { label: string; to: string };
 type Entry = Item | { label: string; items: Item[] };
@@ -44,21 +44,24 @@ export function Layout() {
     { label: 'সংবাদ', to: '/news' },
     ...(clubs.length ? [{ label: 'ক্লাব ও সংগঠন', items: clubs }] : []),
     { label: 'গ্যালারী', to: '/gallery' },
-    { label: 'ভর্তির আবেদন', to: '/admission' },
-    session ? { label: session.role === 'admin' ? 'এডমিন প্যানেল' : 'আমার পাতা', to: `/${session.role}` } : { label: 'লগইন', to: '/login' },
+    { label: 'ভর্তি', to: '/admission' },
   ];
+  const account = session ? { label: session.role === 'admin' ? 'এডমিন প্যানেল' : 'আমার পাতা', to: `/${session.role}` } : { label: 'লগইন', to: '/login' };
   const facts = [s.established && `স্থাপিত: ${bn(s.established)}`, s.eiin && `EIIN: ${bn(s.eiin)}`, s.address].filter(Boolean).join(', ');
 
   return (
     <>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>মূল অংশে যান</a>
       {store.demo && <p className="demo">ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।</p>}
-      <header className="masthead">
-        <Link to="/" className="wrap brand">
-          <Logo />
-          <span><strong>{s.name}</strong><em lang="en">{s.nameEn}</em>{facts && <small>{facts}</small>}</span>
-        </Link>
-      </header>
+      <div className="topline"><div className="wrap">
+        <span>{weekday()}, {bnDate(today())}</span>
+        <span className="topline-contact">{s.phone && <a href={`tel:${s.phone}`}><Icon name="phone" size={15} /> {s.phone}</a>}{s.email && <a href={`mailto:${s.email}`}><Icon name="mail" size={15} /> {s.email}</a>}</span>
+        <Link to={account.to}><Icon name="person" size={16} /> {account.label}</Link>
+      </div></div>
+      <header className="masthead"><div className="wrap">
+        <Link to="/" className="brand"><Logo /><span><strong>{s.name}</strong><em lang="en">{s.nameEn}</em>{facts && <small>{facts}</small>}</span></Link>
+        <Link to="/admission" className="btn gold">ভর্তির আবেদন <Icon name="arrow" size={18} /></Link>
+      </div></header>
       <nav className="nav" ref={nav} aria-label="প্রধান মেনু">
         <div className="wrap">
           <button className="burger" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /> মেনু</button>
@@ -75,7 +78,7 @@ export function Layout() {
         </div>
       </nav>
       <main id="main" tabIndex={-1}><Outlet /></main>
-      <footer className="footer">
+      <footer className="footer"><Arcade />
         <div className="wrap footer-grid">
           <div><Logo /><p>{s.name}</p></div>
           <div><h3>যোগাযোগ</h3><ContactLines /></div>

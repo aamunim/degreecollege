@@ -182,7 +182,7 @@ function Overview() {
   const fill = async () => {
     try {
       // Settings last: its absence is what keeps this button available after a partial failure.
-      for (const col of ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
+      for (const col of ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'gallery', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
       setup.reload();
     } catch { setFailed(true); }
   };

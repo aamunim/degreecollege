@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { dateParts, STATUS } from './lib/util';
 import type { Status } from './lib/types';
 
@@ -26,21 +25,19 @@ export function Each<T>({ q, empty, children }: { q: { data?: T[]; error?: boole
   if (!q.data) return <Loading />;
   return q.data.length ? <>{children(q.data)}</> : <p className="state">{empty}</p>;
 }
-export const More = ({ to, children = 'আরো দেখুন' }: { to: string; children?: ReactNode }) => (
-  <p className="more"><Link className="btn" to={to}>{children} <Icon name="arrow" size={18} /></Link></p>
-);
-export const Section = ({ title, tone = '', children }: { title: string; tone?: string; children: ReactNode }) => (
-  <section className={`section ${tone}`}><div className="wrap"><h2 className="heading">{title}</h2>{children}</div></section>
-);
 export const PageFrame = ({ title, children }: { title: string; children: ReactNode }) => (
-  <><div className="page-title"><div className="wrap"><h1>{title}</h1></div></div><div className="wrap page-body">{children}</div></>
+  <><div className="page-title"><div className="wrap"><h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>
 );
 export const DateBadge = ({ iso }: { iso: string }) => {
   const d = dateParts(iso);
   return <time className="badge-date" dateTime={iso}><span>{d.month}</span><b>{d.day}</b><i>{d.year}</i></time>;
 };
 export const Avatar = ({ src, name }: { src: string; name: string }) => (
-  <div className="avatar">{src ? <img src={src} alt={name} /> : <Icon name="person" size={56} />}</div>
+  <div className="arch">{src ? <img src={src} alt={name} /> : <Icon name="person" size={72} />}</div>
 );
 export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{STATUS[status]}</span>;
 export const Logo = () => <img className="logo" src="/favicon.svg" alt="" width={76} height={76} />;
+/** The college veranda: a row of arches used as an edge. */
+export const Arcade = () => (
+  <svg className="arcade" height="34" width="100%" aria-hidden="true"><defs><pattern id="arcade" width="44" height="34" patternUnits="userSpaceOnUse"><path fillRule="evenodd" d="M0 0h44v34H0zM5 34V22a17 17 0 0134 0v12z" /></pattern></defs><rect width="100%" height="34" fill="url(#arcade)" /></svg>
+);
