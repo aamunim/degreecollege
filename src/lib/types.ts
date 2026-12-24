@@ -7,7 +7,8 @@ export type Course = Doc & { name: string; description: string; seats: number; o
 export type News = Doc & { title: string; body: string; image: string; date: string };
 export type Page = Doc & { title: string; body: string; group: 'about' | 'club'; order: number };
 export type FileLink = Doc & { title: string; kind: 'syllabus' | 'exam' | 'result' | 'form'; url: string; date: string };
-export type Photo = Doc & { title: string; image: string; photoId: string; date: string; slider: boolean };
+export type Photo = Doc & { title: string; image: string; photoId: string; date: string };
+export type Slide = Doc & { title: string; image: string; photoId: string; order: number };
 export type FullPhoto = Doc & { image: string };
 export type Routine = Doc & { program: string; day: string; time: string; subject: string; teacher: string; room: string };
 export type Student = Doc & { name: string; roll: string; program: string; session: string; phone: string };
@@ -27,7 +28,7 @@ export type Settings = Doc & {
 };
 
 export type Collections = {
-  settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo;
+  settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo; slides: Slide;
   routines: Routine; students: Student; results: Result; attendance: Attendance; fees: Fee;
   photos: FullPhoto; admissions: Admission; admissionStatus: AdmissionStatus;
 };

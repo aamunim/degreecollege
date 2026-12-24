@@ -10,6 +10,8 @@ import { schemas, settingsFields, type Field, type Schema } from './schema';
 type Row = Record<string, unknown> & { id: string };
 type Subject = { name: string; marks: number; grade: string };
 
+const shrinkFull = (file: File) => shrinkImage(file, 1600, 300_000);
+
 function useStudentNames() {
   const { data = [] } = useList('students');
   return Object.fromEntries(data.map((s) => [s.id, `${s.name} (${bn(s.roll)})`]));
@@ -32,7 +34,7 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
     <input type="file" accept="image/*" onChange={async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      try { const [side, max] = f.size!; setPhoto(await shrinkImage(file, side, max), f.full ? await shrinkImage(file, 1400, 250_000) : ''); setError(''); } catch { setError('ছবিটি খোলা যায়নি। JPG বা PNG দিন।'); }
+      try { const [side, max] = f.size!; setPhoto(await shrinkImage(file, side, max), f.full ? await shrinkFull(file) : ''); setError(''); } catch { setError('ছবিটি খোলা যায়নি। JPG বা PNG দিন।'); }
     }} />
     {error && <span className="error">{error}</span>}
     {photo && <span className="picked"><img src={photo} alt="" /><button type="button" className="link" onClick={() => setPhoto('')}>ছবি সরান</button></span>}
@@ -63,7 +65,7 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
         data[f.key] = subjects;
       } else data[f.key] = LATIN.includes(f.key) ? en(raw) : raw;
     }
-    if (fields.some((f) => f.key === 'slider') && !data.image) return setMessage({ ok: false, text: 'একটি ছবি বাছাই করুন।' });
+    if (fields.some((f) => f.full) && !data.image) return setMessage({ ok: false, text: 'একটি ছবি বাছাই করুন।' });
     if ('present' in data && Number(data.present) > Number(data.total)) return setMessage({ ok: false, text: 'উপস্থিতি মোট ক্লাসের বেশি হতে পারে না।' });
     setBusy(true); setMessage(null);
     try { await save(data, String(fd.get('password') ?? ''), photos.full ?? ''); setMessage({ ok: true, text: 'সংরক্ষণ হয়েছে।' }); }
@@ -104,6 +106,7 @@ function Crud({ schema }: { schema: Schema }) {
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
   const cols = schema.fields.filter((f) => f.list);
   const finish = () => { q.reload(); setEditing(null); };
 
@@ -114,7 +117,7 @@ function Crud({ schema }: { schema: Schema }) {
       save={async (data, password, fullPhoto) => {
         if (newStudent) await store.addStudent(data as never, password);
         else {
-          if (schema.col === 'gallery') data.photoId = fullPhoto ? await store.save('photos', { image: fullPhoto }) : row?.photoId ?? '';
+          if (schema.fields.some((f) => f.full)) data.photoId = fullPhoto ? await store.save('photos', { image: fullPhoto }) : row?.photoId ?? '';
           await store.save(schema.col, data as never, row?.id);
           if (fullPhoto && row?.photoId) await store.remove('photos', String(row.photoId)).catch(() => {});
         }
@@ -125,12 +128,32 @@ function Crud({ schema }: { schema: Schema }) {
     if (!confirm('মুছে ফেলবেন? এটি আর ফেরানো যাবে না।')) return;
     try { await store.remove(schema.col, row.id); if (row.photoId) await store.remove('photos', String(row.photoId)); setError(''); q.reload(); } catch { setError('মুছে ফেলা যায়নি।'); }
   };
+  const addMany = async (files: File[]) => {
+    const image = schema.fields.find((f) => f.full)!;
+    let order = Math.max(0, ...((q.data as Row[]) ?? []).map((r) => Number(r.order)));
+    const failed: string[] = [];
+    for (const [n, file] of files.entries()) {
+      setProgress(`${bn(n + 1)}/${bn(files.length)} যোগ হচ্ছে…`);
+      try {
+        const thumb = await shrinkImage(file, ...image.size!);
+        const photoId = await store.save('photos', { image: await shrinkFull(file) });
+        await store.save(schema.col, { title: '', [image.key]: thumb, photoId, order: ++order } as never);
+      } catch { failed.push(file.name); }
+    }
+    setProgress('');
+    setError(failed.length ? `যোগ হয়নি: ${failed.join(', ')}` : '');
+    q.reload();
+  };
   const text = (r: Row) => cols.map((c) => (c.type === 'student' ? names[String(r[c.key])] : c.type === 'image' ? '' : r[c.key])).join(' ').toLowerCase();
   const rows = (q.data as Row[] | undefined)?.filter((r) => en(text(r)).includes(en(search).toLowerCase()))
     .sort((a, b) => String(a[schema.sort]).localeCompare(String(b[schema.sort]), 'bn', { numeric: true }) * (schema.desc ? -1 : 1));
   return (
     <>
-      <div className="bar"><h1>{schema.title}</h1><input type="search" aria-label="খুঁজুন" placeholder="খুঁজুন" value={search} onChange={(e) => setSearch(e.target.value)} /><button className="btn" onClick={() => setEditing('new')}>নতুন {schema.one}</button></div>
+      <div className="bar"><h1>{schema.title}</h1><input type="search" aria-label="খুঁজুন" placeholder="খুঁজুন" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {schema.bulk
+          ? <label className="btn upload">{progress || 'ছবি যোগ করুন'}<input type="file" accept="image/*" multiple disabled={Boolean(progress)} onChange={(e) => { const files = [...e.target.files!]; e.target.value = ''; void addMany(files); }} /></label>
+          : <button className="btn" onClick={() => setEditing('new')}>নতুন {schema.one}</button>}</div>
+      {schema.bulk && <p className="muted">একসঙ্গে যত খুশি ছবি বাছাই করা যায়। আড়াআড়ি (landscape) ছবি সবচেয়ে ভালো দেখায়।</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <Each q={{ ...q, data: rows }} empty={search ? 'কিছু পাওয়া যায়নি।' : `এখনো কোনো ${schema.one} নেই।`}>{(list) => (
         <div className="scroll"><table><thead><tr>{cols.map((c) => <th key={c.key}>{c.label}</th>)}<th>কাজ</th></tr></thead>
@@ -182,7 +205,7 @@ function Overview() {
   const fill = async () => {
     try {
       // Settings last: its absence is what keeps this button available after a partial failure.
-      for (const col of ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'gallery', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
+      for (const col of ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'gallery', 'slides', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
       setup.reload();
     } catch { setFailed(true); }
   };
@@ -209,7 +232,7 @@ export default function Admin() {
         <div className="admin-top"><strong>এডমিন প্যানেল</strong><button aria-expanded={menu} aria-label="মেনু" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /></button></div>
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           {item('', 'ড্যাশবোর্ড')}{item('admissions', 'ভর্তির আবেদন')}
-          <h2>ওয়েবসাইট</h2>{of('notices', 'news', 'gallery', 'teachers', 'courses', 'pages', 'routines', 'files')}
+          <h2>ওয়েবসাইট</h2>{of('slides', 'notices', 'news', 'gallery', 'teachers', 'courses', 'pages', 'routines', 'files')}
           <h2>শিক্ষার্থী</h2>{of('students', 'results', 'attendance', 'fees')}
           <h2>সেটিংস</h2>{item('settings', 'কলেজের তথ্য')}<Link to="/">ওয়েবসাইট দেখুন</Link><button onClick={() => store.logout()}>লগআউট</button>
         </nav>

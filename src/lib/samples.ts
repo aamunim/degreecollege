@@ -1,4 +1,7 @@
 /** Drawn stand-ins for photos the college has not supplied yet. */
+/** Drawn campus, also the hero when there are no slides. */
+export const CAMPUS = '/campus.svg';
+
 const svg = (body: string, w = 640, h = 420) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`)}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);

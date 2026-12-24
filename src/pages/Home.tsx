@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
+import { CAMPUS } from '../lib/samples';
+import type { Slide } from '../lib/types';
+import { bn, byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
 import { Avatar, DateBadge, Each, Icon, type IconName } from '../ui';
-import { Campus } from './Campus';
 import { NewsCard, Person } from './Public';
 
 const OFFICIAL: [string, string][] = [
@@ -28,28 +29,43 @@ const SERVICES: [string, string, IconName][] = [
   ['সিলেবাস', '/files/syllabus', 'book'], ['পরীক্ষার রুটিন', '/files/exam', 'exam'], ['শিক্ষকমন্ডলী', '/people/teacher', 'person'],
 ];
 
+function HeroImage({ slide, active }: { slide: Slide; active: boolean }) {
+  return <img src={useFullPhoto(slide)} alt={active ? slide.title || 'কলেজ' : ''} aria-hidden={!active} className={active ? 'active' : ''} />;
+}
+
 function Hero() {
   const { tagline } = useSettings();
-  const slides = [...(useList('gallery', { where: ['slider', true] }).data ?? [])].sort(byDate).slice(0, 5);
-  const [i, setI] = useState(0);
+  const q = useList('slides', { sort: ['order', 'asc'] });
+  const none: Slide[] = [{ id: 'campus', title: '', image: CAMPUS, photoId: '', order: 0 }];
+  const slides = q.data?.length ? q.data : q.data || q.error ? none : [];
+  const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [touch, setTouch] = useState<number | null>(null);
   const n = slides.length;
+  const i = n ? ((at % n) + n) % n : 0;
   useEffect(() => {
     if (n < 2 || paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setI((x) => x + 1), 6000);
-    return () => clearInterval(t);
-  }, [n, paused]);
-  const slide = slides[((i % n) + n) % n];
-  const image = useFullPhoto(slide);
+    const t = setTimeout(() => setAt(i + 1), 5500);
+    return () => clearTimeout(t);
+  }, [n, i, paused]);
+  const slide = slides[i];
+  // Only the neighbours are mounted, so any number of slides costs the same up front.
+  const near = slides.filter((_, k) => k === i || k === (i + 1) % n || k === (i + n - 1) % n);
   return (
-    <div className={`hero ${slide ? 'photo' : ''}`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      {slide ? <img key={slide.id} src={image} alt={slide.title} /> : <Campus />}
-      <div className="hero-text"><h1>{tagline}</h1>{slide && <p>{slide.title}</p>}</div>
+    <section className={`hero ${slide && slide.image !== CAMPUS ? 'photo' : ''}`} aria-roledescription="স্লাইডার" aria-label="কলেজের ছবি"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={(e) => setPaused(e.target.matches(':focus-visible'))} onBlur={() => setPaused(false)}
+      onTouchStart={(e) => setTouch(e.touches[0].clientX)}
+      onTouchEnd={(e) => { const d = touch === null ? 0 : e.changedTouches[0].clientX - touch; setTouch(null); if (n > 1 && Math.abs(d) > 45) setAt(i + (d < 0 ? 1 : -1)); }}>
+      {near.map((s) => <HeroImage key={s.id} slide={s} active={s === slide} />)}
+      <div className="hero-text"><h1>{tagline}</h1>{slide?.title && <p>{slide.title}</p>}</div>
       {n > 1 && <>
-        <button className="prev" aria-label="আগের ছবি" onClick={() => setI(i - 1)}><Icon name="back" /></button>
-        <button className="next" aria-label="পরের ছবি" onClick={() => setI(i + 1)}><Icon name="arrow" /></button>
+        <button className="prev" aria-label="আগের ছবি" onClick={() => setAt(i - 1)}><Icon name="back" /></button>
+        <button className="next" aria-label="পরের ছবি" onClick={() => setAt(i + 1)}><Icon name="arrow" /></button>
+        {n <= 8
+          ? <div className="dots">{slides.map((s, k) => <button key={s.id} aria-label={`ছবি ${bn(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)} />)}</div>
+          : <div className="dots count">{bn(i + 1)} / {bn(n)}</div>}
       </>}
-    </div>
+    </section>
   );
 }
 

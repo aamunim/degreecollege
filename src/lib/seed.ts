@@ -1,4 +1,4 @@
-import { portraits, scenes } from './samples';
+import { CAMPUS, portraits, scenes } from './samples';
 import type { Collections, Settings } from './types';
 
 export const defaultSettings: Settings = {
@@ -26,7 +26,8 @@ const routine = (id: string, program: string, day: string, time: string, subject
   id, program, day, time, subject, teacher: '', room: '১০১',
 });
 
-const photo = (id: string, title: string, date: string, image: string) => ({ id, title, date, image, photoId: '', slider: false });
+const photo = (id: string, title: string, date: string, image: string) => ({ id, title, date, image, photoId: '' });
+const slide = (order: number, title: string, image: string) => ({ id: `s${order}`, title, image, photoId: '', order });
 
 /** Public sample content. Also offered to an admin whose Firestore is still empty. */
 export const starter = {
@@ -63,6 +64,7 @@ export const starter = {
     routine('r1', 'এইচএসসি', 'রবিবার', '10:00', 'বাংলা'), routine('r2', 'এইচএসসি', 'রবিবার', '10:45', 'ইংরেজি'),
     routine('r3', 'এইচএসসি', 'সোমবার', '10:00', 'আইসিটি'), routine('r4', 'ডিগ্রী (পাস)', 'রবিবার', '11:30', 'রাষ্ট্রবিজ্ঞান'),
   ],
+  slides: [slide(1, '', CAMPUS), slide(2, 'কলেজ লাইব্রেরি', scenes.library), slide(3, 'শহীদ দিবসে শ্রদ্ধা', scenes.minar), slide(4, 'কলেজের পুকুরে শাপলা', scenes.pond)],
   gallery: [
     photo('g1', 'শহীদ দিবসে শ্রদ্ধা', '2026-12-05', scenes.minar), photo('g2', 'কলেজ লাইব্রেরি', '2026-12-04', scenes.library),
     photo('g3', 'বিজ্ঞানাগার', '2026-12-03', scenes.lab), photo('g4', 'কলেজের পুকুর', '2026-12-02', scenes.pond),

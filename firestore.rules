@@ -14,8 +14,8 @@ service cloud.firestore {
 
     // Public website content
     match /{col}/{id} {
-      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'photos', 'routines'];
-      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'photos', 'routines'] && isAdmin();
+      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'];
+      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && isAdmin();
     }
 
     match /students/{uid} {

@@ -11,7 +11,9 @@ export type Field = {
   /** Also keep a full-size copy in the photos collection. */
   full?: boolean;
 };
-export type Schema = { col: Col; title: string; one: string; sort: string; desc?: boolean; fields: Field[] };
+export type Schema = { col: Col; title: string; one: string; sort: string; desc?: boolean;
+  /** Offer adding many photos at once. */
+  bulk?: boolean; fields: Field[] };
 const same = (a: string[]): Options => Object.fromEntries(a.map((x) => [x, x]));
 const order: Field = { key: 'order', label: 'ক্রম', type: 'number', hint: 'ছোট সংখ্যা আগে দেখাবে' };
 const student: Field = { key: 'studentUid', label: 'শিক্ষার্থী', type: 'student', list: true };
@@ -27,13 +29,15 @@ export const settingsFields: Field[] = [
 ];
 
 export const schemas: Schema[] = [
+  { col: 'slides', title: 'হোম স্লাইডার', one: 'স্লাইড', sort: 'order', bulk: true, fields: [
+    { key: 'image', label: 'ছবি', type: 'image', size: [240, 14_000], full: true, list: true }, { key: 'title', label: 'ছবির নিচের লেখা', optional: true, list: true }, { ...order, list: true }] },
   { col: 'notices', title: 'নোটিশ', one: 'নোটিশ', sort: 'date', desc: true, fields: [
     { key: 'title', label: 'শিরোনাম', list: true }, { key: 'category', label: 'বিভাগ', type: 'category', list: true },
     { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'pinned', label: 'হোমে সবার উপরে রাখুন', type: 'check' }, { key: 'body', label: 'বিস্তারিত', type: 'textarea' }] },
   { col: 'news', title: 'সংবাদ', one: 'সংবাদ', sort: 'date', desc: true, fields: [
     { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', size: [800, 100_000] }, { key: 'body', label: 'বিস্তারিত', type: 'textarea' }] },
-  { col: 'gallery', title: 'গ্যালারী ও স্লাইডার', one: 'ছবি', sort: 'date', desc: true, fields: [
-    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', size: [440, 35_000], full: true, list: true }, { key: 'slider', label: 'হোমের স্লাইডারে দেখান', type: 'check', hint: 'সর্বশেষ ৫টি দেখাবে', list: true }] },
+  { col: 'gallery', title: 'গ্যালারী', one: 'ছবি', sort: 'date', desc: true, fields: [
+    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', size: [440, 35_000], full: true, list: true }] },
   { col: 'teachers', title: 'শিক্ষক ও কর্মচারী', one: 'ব্যক্তি', sort: 'order', fields: [
     { key: 'name', label: 'নাম', list: true }, { key: 'designation', label: 'পদবি', list: true }, { key: 'department', label: 'বিষয়', optional: true, list: true },
     { key: 'kind', label: 'ধরন', options: { teacher: 'শিক্ষক', staff: 'কর্মচারী', retired: 'অবসরপ্রাপ্ত শিক্ষক' }, list: true },
