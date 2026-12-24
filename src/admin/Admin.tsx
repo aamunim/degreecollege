@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { starter } from '../lib/seed';
 import { store } from '../lib/store';
-import { bn, bnDate, byOrder, clearCache, en, shrinkImage, STATUS, today, useDoc, useList, useSession, useSettings } from '../lib/util';
+import { num, fmtDate, byOrder, clearCache, en, shrinkImage, STATUS, today, useDoc, useList, useSession, useSettings } from '../lib/util';
 import type { Admission, Col, Status } from '../lib/types';
 import { Each, Icon, Loading, StatusTag } from '../ui';
-import { schemas, settingsFields, type Field, type Schema } from './schema';
+import { englishFields, schemas, settingsFields, type Field, type Schema } from './schema';
 
 type Row = Record<string, unknown> & { id: string };
 type Subject = { name: string; marks: number; grade: string };
@@ -14,7 +14,7 @@ const shrinkFull = (file: File) => shrinkImage(file, 1600, 300_000);
 
 function useStudentNames() {
   const { data = [] } = useList('students');
-  return Object.fromEntries(data.map((s) => [s.id, `${s.name} (${bn(s.roll)})`]));
+  return Object.fromEntries(data.map((s) => [s.id, `${s.name} (${num(s.roll)})`]));
 }
 
 function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknown; photo?: string; setPhoto: (v: string, full?: string) => void; editing: boolean }) {
@@ -44,8 +44,10 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
   return <input {...base} type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined} readOnly={f.fixed && editing} defaultValue={String(value ?? (f.type === 'date' ? today() : f.type === 'number' ? 0 : ''))} />;
 }
 
-const LATIN = ['phone', 'roll', 'gpa', 'year', 'eiin', 'established', 'session'];
-function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row; extra?: boolean; save: (data: Record<string, unknown>, password: string, fullPhoto: string) => Promise<unknown>; cancel?: () => void }) {
+const LATIN = ['phone', 'whatsapp', 'roll', 'gpa', 'year', 'eiin', 'established', 'session'];
+function Form({ fields: own, row, extra, save, cancel }: { fields: Field[]; row?: Row; extra?: boolean; save: (data: Record<string, unknown>, password: string, fullPhoto: string) => Promise<unknown>; cancel?: () => void }) {
+  const english = englishFields(own);
+  const fields = [...own, ...english];
   const [photos, setPhotos] = useState<Record<string, string>>(() => Object.fromEntries(fields.filter((f) => f.type === 'image').map((f) => [f.key, String(row?.[f.key] ?? '')])));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
       else if (f.type === 'subjects') {
         const subjects = raw.split('\n').filter((l) => l.trim()).map((l) => { const [name = '', marks = '', grade = ''] = l.split(',').map((x) => x.trim()); return { name, marks: marks ? Number(en(marks)) : NaN, grade }; });
         const bad = subjects.findIndex((s) => !s.name || !Number.isFinite(s.marks) || !s.grade);
-        if (bad >= 0) return setMessage({ ok: false, text: `${bn(bad + 1)} নম্বর লাইনটি ঠিক নেই। লিখুন: বিষয়, নম্বর, গ্রেড` });
+        if (bad >= 0) return setMessage({ ok: false, text: `${num(bad + 1)} নম্বর লাইনটি ঠিক নেই। লিখুন: বিষয়, নম্বর, গ্রেড` });
         data[f.key] = subjects;
       } else data[f.key] = LATIN.includes(f.key) ? en(raw) : raw;
     }
@@ -74,18 +76,20 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
       setMessage({ ok: false, text: taken ? 'এই রোলে আগেই একটি একাউন্ট আছে।' : 'সংরক্ষণ হয়নি। ইন্টারনেট সংযোগ ও এডমিন অনুমতি দেখুন।' });
     } finally { setBusy(false); }
   };
+  const input = (f: Field) => (
+    <label key={f.key} className={`${f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'radio' : ''}`}>
+      <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
+      <Input f={f} value={row?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => setPhotos((p) => ({ ...p, [f.key]: v, full }))} editing={Boolean(row)} />
+      {f.hint && <small>{f.hint}</small>}
+    </label>
+  );
   return (
     <form className="box form" onSubmit={submit}>
       <div className="fields">
-        {fields.map((f) => (
-          <label key={f.key} className={`${f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'radio' : ''}`}>
-            <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
-            <Input f={f} value={row?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => setPhotos((p) => ({ ...p, [f.key]: v, full }))} editing={Boolean(row)} />
-            {f.hint && <small>{f.hint}</small>}
-          </label>
-        ))}
+        {own.map(input)}
         {extra && <label><span>প্রাথমিক পাসওয়ার্ড</span><input name="password" required minLength={8} autoComplete="off" /><small>কমপক্ষে ৮ অক্ষর। শিক্ষার্থীকে জানিয়ে দিন।</small></label>}
       </div>
+      {english.length > 0 && <details className="english"><summary>ইংরেজি অনুবাদ (ঐচ্ছিক)</summary><p className="muted">ফাঁকা রাখলে ইংরেজি সংস্করণেও বাংলা লেখাটাই দেখাবে।</p><div className="fields">{english.map(input)}</div></details>}
       {message && <p className={message.ok ? 'ok' : 'error'} role="status">{message.text}</p>}
       <div className="actions"><button className="btn" disabled={busy}>{busy ? 'সংরক্ষণ হচ্ছে…' : 'সংরক্ষণ করুন'}</button>{cancel && <button type="button" className="btn plain" onClick={cancel}>ফিরে যান</button>}</div>
     </form>
@@ -95,9 +99,9 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
 function Cell({ f, value, names }: { f: Field; value: unknown; names: Record<string, string> }) {
   if (f.type === 'image') return value ? <img className="thumb" src={String(value)} alt="" /> : <>-</>;
   if (f.type === 'check') return <>{value ? 'হ্যাঁ' : 'না'}</>;
-  if (f.type === 'date' || f.type === 'month') return <>{bnDate(String(value))}</>;
+  if (f.type === 'date' || f.type === 'month') return <>{fmtDate(String(value))}</>;
   if (f.type === 'student') return <>{names[String(value)] ?? 'মুছে ফেলা শিক্ষার্থী'}</>;
-  return <>{f.options?.[String(value)] ?? (f.type === 'number' ? bn(Number(value)) : String(value || '-'))}</>;
+  return <>{f.options?.[String(value)] ?? (f.type === 'number' ? num(Number(value)) : String(value || '-'))}</>;
 }
 
 function Crud({ schema }: { schema: Schema }) {
@@ -133,7 +137,7 @@ function Crud({ schema }: { schema: Schema }) {
     let order = Math.max(0, ...((q.data as Row[]) ?? []).map((r) => Number(r.order)));
     const failed: string[] = [];
     for (const [n, file] of files.entries()) {
-      setProgress(`${bn(n + 1)}/${bn(files.length)} যোগ হচ্ছে…`);
+      setProgress(`${num(n + 1)}/${num(files.length)} যোগ হচ্ছে…`);
       try {
         const thumb = await shrinkImage(file, ...image.size!);
         const photoId = await store.save('photos', { image: await shrinkFull(file) });
@@ -179,8 +183,8 @@ function Admissions() {
   const q = useList('admissions');
   const [filter, setFilter] = useState<Status | ''>('pending');
   const facts = (a: Admission): [string, string][] => [
-    ['পিতা', a.father], ['মাতা', a.mother], ['জন্ম', bnDate(a.birthDate)], ['মোবাইল', a.phone], ['ঠিকানা', a.address], ['বিভাগ', a.group || '-'],
-    ['এসএসসি', `${a.sscBoard}, রোল ${bn(a.sscRoll)}, ${bn(a.sscYear)}, জিপিএ ${bn(a.sscGpa)}`], ['আবেদনের তারিখ', bnDate(a.createdAt)], ['ট্র্যাকিং কোড', a.id]];
+    ['পিতা', a.father], ['মাতা', a.mother], ['জন্ম', fmtDate(a.birthDate)], ['মোবাইল', a.phone], ['ঠিকানা', a.address], ['বিভাগ', a.group || '-'],
+    ['এসএসসি', `${a.sscBoard}, রোল ${num(a.sscRoll)}, ${num(a.sscYear)}, জিপিএ ${num(a.sscGpa)}`], ['আবেদনের তারিখ', fmtDate(a.createdAt)], ['ট্র্যাকিং কোড', a.id]];
   return <><h1>ভর্তির আবেদন</h1><StatusFilter value={filter} set={setFilter} />
     <Each q={{ ...q, data: q.data?.filter((a) => !filter || a.status === filter) }} empty="এখানে কোনো আবেদন নেই।">{(rows) => <div className="stack">{[...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((a) => (
       <article className="box application" key={a.id}>{a.photo && <img src={a.photo} alt="" />}<div><h2>{a.name}</h2><p>{a.program}</p><dl>{facts(a).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -211,7 +215,7 @@ function Overview() {
   };
   return <><h1>ড্যাশবোর্ড</h1>
     {setup.data === null && <div className="box"><h2>শুরু করুন</h2><p>ডেটাবেস এখনো খালি। এক ক্লিকে নমুনা তথ্য (পাতা, কোর্স, নোটিশ, সংবাদ, শিক্ষক, রুটিন) বসিয়ে নিন, পরে সম্পাদনা করতে পারবেন।</p><button className="btn" onClick={fill}>নমুনা তথ্য বসান</button>{failed && <p className="error">বসানো যায়নি। আবার চেষ্টা করুন।</p>}</div>}
-    <div className="tiles">{tiles.map(([l, n, to]) => <Link key={to} to={`/admin/${to}`}><b>{n === undefined ? '…' : bn(n)}</b>{l}</Link>)}</div></>;
+    <div className="tiles">{tiles.map(([l, n, to]) => <Link key={to} to={`/admin/${to}`}><b>{n === undefined ? '…' : num(n)}</b>{l}</Link>)}</div></>;
 }
 
 export default function Admin() {

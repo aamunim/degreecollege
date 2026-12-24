@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { bn, dateParts, STATUS } from './lib/util';
+import { t, tr } from './lib/i18n';
+import { num, dateParts, STATUS } from './lib/util';
 import type { Status } from './lib/types';
 
 const PATHS = {
+  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 100-6 3 3 0 000 6z',
   menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6L6 18', arrow: 'M5 12h14M13 6l6 6-6 6',
   back: 'M19 12H5M11 6l-6 6 6 6', down: 'M6 9l6 6 6-6',
@@ -19,10 +21,10 @@ export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => 
   </svg>
 );
 
-export const Loading = () => <p className="state" role="status">লোড হচ্ছে…</p>;
+export const Loading = () => <p className="state" role="status">{t('লোড হচ্ছে…')}</p>;
 /** Loading, error and empty states for one list. */
 export function Each<T>({ q, empty, children }: { q: { data?: T[]; error?: boolean; reload: () => void }; empty: string; children: (rows: T[]) => ReactNode }) {
-  if (q.error) return <p className="state">তথ্য আনা যায়নি। <button className="link" onClick={q.reload}>আবার চেষ্টা করুন</button></p>;
+  if (q.error) return <p className="state">{t('তথ্য আনা যায়নি।')}{' '}<button className="link" onClick={q.reload}>{t('আবার চেষ্টা করুন')}</button></p>;
   if (!q.data) return <Loading />;
   return q.data.length ? <>{children(q.data)}</> : <p className="state">{empty}</p>;
 }
@@ -37,9 +39,9 @@ export const Avatar = ({ src, name }: { src: string; name: string }) => (
   <div className="arch">{src ? <img src={src} alt={name} /> : <Icon name="person" size={72} />}</div>
 );
 export const Views = ({ n = 0 }: { n?: number }) => (
-  <span className="views" title={`${bn(n)} বার দেখা হয়েছে`}><Icon name="eye" size={18} /><span aria-hidden="true">{bn(n)}</span><span className="sr">{bn(n)} বার দেখা হয়েছে</span></span>
+  <span className="views" title={`${num(n)} ${t('বার দেখা হয়েছে')}`}><Icon name="eye" size={18} /><span aria-hidden="true">{num(n)}</span><span className="sr">{num(n)}{' '}{t('বার দেখা হয়েছে')}</span></span>
 );
-export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{STATUS[status]}</span>;
+export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{tr(STATUS[status])}</span>;
 export const Logo = () => <img className="logo" src="/favicon.svg" alt="" width={76} height={76} />;
 /** The college veranda: a row of arches used as an edge. */
 export const Arcade = () => (

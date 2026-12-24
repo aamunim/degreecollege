@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
+import { activeLang, tr } from './i18n';
 import { defaultSettings } from './seed';
 import { store, type Filter } from './store';
 import type { Col, Collections, Session } from './types';
 
 const BN = '০১২৩৪৫৬৭৮৯';
-export const bn = (v: string | number) => String(v).replace(/\d/g, (d) => BN[+d]);
+/** Digits in the visitor's language. */
+export const num = (v: string | number) => activeLang() === 'en' ? String(v) : String(v).replace(/\d/g, (d) => BN[+d]);
 /** People type Bangla digits; phone numbers, rolls and GPAs are stored in English ones. */
 export const en = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d))).trim();
 
 const MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const dateParts = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split('-');
-  return { day: d ? bn(+d) : '', month: MONTHS[+m - 1] ?? '', year: bn(y) };
+  return { day: d ? num(+d) : '', month: (activeLang() === 'en' ? MONTHS_EN : MONTHS)[+m - 1] ?? '', year: num(y) };
 };
-export const bnDate = (iso: string) => {
+export const fmtDate = (iso: string) => {
   const { day, month, year } = dateParts(iso);
   return `${day} ${month} ${year}`.trim();
 };
 const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
-export const weekday = () => WEEKDAYS[new Date().getDay()];
+export const weekday = () => tr(WEEKDAYS[new Date().getDay()]);
 export const today = () => new Date().toLocaleDateString('en-CA');
 export const isNew = (iso: string) => {
   const age = Date.now() - new Date(iso).getTime();
@@ -117,3 +120,14 @@ export async function shrinkImage(file: File, side: number, maxChars: number) {
     scale *= 0.8;
   }
 }
+
+/** A phone number we can really dial, or '' for blanks and placeholders like 01XXXXXXXXX. */
+export const dialable = (raw = '') => {
+  const plain = en(raw).replace(/[\s()-]/g, '');
+  return /^\+?\d{6,15}$/.test(plain) ? plain : '';
+};
+/** WhatsApp links need the country code without a plus. */
+export const whatsappLink = (raw = '') => {
+  const plain = dialable(raw).replace(/^\+/, '').replace(/^00/, '');
+  return plain && `https://wa.me/${plain.startsWith('0') ? `88${plain}` : plain}`;
+};

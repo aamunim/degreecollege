@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { setActiveLang, usePrefs } from './lib/i18n';
 import { Layout } from './Layout';
 import { Loading } from './ui';
 import { Home } from './pages/Home';
@@ -12,11 +13,14 @@ const Admin = lazy(() => import('./admin/Admin'));
 
 export default function App() {
   const { pathname } = useLocation();
+  const prefs = usePrefs();
+  const lang = pathname.startsWith('/admin') ? 'bn' : prefs.lang;
+  setActiveLang(lang);
   // Braces matter: newer browsers return a Promise from scrollTo, which React would call as a cleanup.
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <Suspense fallback={<Loading />}>
-      <Routes>
+      <Routes key={lang}>
         <Route path="/admin/:section?" element={<Admin />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />

@@ -1,14 +1,14 @@
 export type Status = 'pending' | 'approved' | 'rejected';
 type Doc = { id: string };
 
-export type Notice = Doc & { title: string; body: string; category: string; date: string; pinned: boolean; views?: number };
-export type Teacher = Doc & { name: string; designation: string; department: string; kind: 'teacher' | 'staff' | 'retired'; phone: string; email: string; photo: string; order: number };
-export type Course = Doc & { name: string; description: string; seats: number; order: number };
-export type News = Doc & { title: string; body: string; image: string; date: string };
-export type Page = Doc & { title: string; body: string; group: 'about' | 'club'; order: number };
-export type FileLink = Doc & { title: string; kind: 'syllabus' | 'exam' | 'result' | 'form'; url: string; date: string };
-export type Photo = Doc & { title: string; image: string; photoId: string; date: string };
-export type Slide = Doc & { title: string; image: string; photoId: string; order: number };
+export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number };
+export type Teacher = Doc & { name: string; nameEn?: string; designation: string; designationEn?: string; department: string; departmentEn?: string; kind: 'teacher' | 'staff' | 'retired'; phone: string; email: string; photo: string; order: number };
+export type Course = Doc & { name: string; nameEn?: string; description: string; descriptionEn?: string; seats: number; order: number };
+export type News = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; image: string; date: string };
+export type Page = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; group: 'about' | 'club'; order: number };
+export type FileLink = Doc & { title: string; titleEn?: string; kind: 'syllabus' | 'exam' | 'result' | 'form'; url: string; date: string };
+export type Photo = Doc & { title: string; titleEn?: string; image: string; photoId: string; date: string };
+export type Slide = Doc & { title: string; titleEn?: string; image: string; photoId: string; order: number };
 export type FullPhoto = Doc & { image: string };
 export type Routine = Doc & { program: string; day: string; time: string; subject: string; teacher: string; room: string };
 export type Student = Doc & { name: string; roll: string; program: string; session: string; phone: string };
@@ -22,8 +22,8 @@ export type Admission = Doc & {
 };
 export type AdmissionStatus = Doc & { status: Status };
 export type Settings = Doc & {
-  name: string; nameEn: string; address: string; phone: string; email: string; eiin: string; established: string;
-  tagline: string; principalName: string; principalMessage: string; principalPhoto: string;
+  name: string; nameEn: string; address: string; addressEn?: string; phone: string; whatsapp: string; email: string; eiin: string; established: string;
+  tagline: string; taglineEn?: string; principalName: string; principalNameEn?: string; principalMessage: string; principalMessageEn?: string; principalPhoto: string;
   admissionOpen: boolean;
 };
 

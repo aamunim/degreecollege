@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { local, t, tr } from '../lib/i18n';
 import { CAMPUS } from '../lib/samples';
 import type { Slide } from '../lib/types';
-import { bn, byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
+import { num, byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
 import { Avatar, DateBadge, Each, Icon, Views, type IconName } from '../ui';
 import { NewsCard, Person } from './Public';
 
@@ -22,7 +23,7 @@ const CORNER: { title: string; icon: IconName; links: [string, string][] }[] = [
   { title: 'ফর্ম ও ফাইল', icon: 'folder', links: [['সব ফর্ম ও ফাইল', '/files/form']] },
 ];
 const Go = ({ to, children }: { to: string; children: string }) =>
-  to.startsWith('/') ? <Link to={to}>{children}</Link> : <a href={to} target="_blank" rel="noreferrer">{children}</a>;
+  to.startsWith('/') ? <Link to={to}>{tr(children)}</Link> : <a href={to} target="_blank" rel="noreferrer">{tr(children)}</a>;
 
 const SERVICES: [string, string, IconName][] = [
   ['ভর্তির আবেদন', '/admission', 'form'], ['আমার ফলাফল', '/student', 'award'], ['ক্লাস রুটিন', '/routine', 'calendar'],
@@ -30,11 +31,11 @@ const SERVICES: [string, string, IconName][] = [
 ];
 
 function HeroImage({ slide, active }: { slide: Slide; active: boolean }) {
-  return <img src={useFullPhoto(slide)} alt={active ? slide.title || 'কলেজ' : ''} aria-hidden={!active} className={active ? 'active' : ''} />;
+  return <img src={useFullPhoto(slide)} alt={active ? local(slide, 'title') || t('কলেজ') : ''} aria-hidden={!active} className={active ? 'active' : ''} />;
 }
 
 function Hero() {
-  const { tagline } = useSettings();
+  const settings = useSettings();
   const q = useList('slides', { sort: ['order', 'asc'] });
   const none: Slide[] = [{ id: 'campus', title: '', image: CAMPUS, photoId: '', order: 0 }];
   const slides = q.data?.length ? q.data : q.data || q.error ? none : [];
@@ -52,25 +53,25 @@ function Hero() {
   // Only the neighbours are mounted, so any number of slides costs the same up front.
   const near = slides.filter((_, k) => k === i || k === (i + 1) % n || k === (i + n - 1) % n);
   return (
-    <section className={`hero ${slide && slide.image !== CAMPUS ? 'photo' : ''}`} aria-roledescription="স্লাইডার" aria-label="কলেজের ছবি"
+    <section className={`hero ${slide && slide.image !== CAMPUS ? 'photo' : ''}`} aria-roledescription={t('স্লাইডার')} aria-label={t('কলেজের ছবি')}
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={(e) => setPaused(e.target.matches(':focus-visible'))} onBlur={() => setPaused(false)}
       onTouchStart={(e) => setTouch(e.touches[0].clientX)}
       onTouchEnd={(e) => { const d = touch === null ? 0 : e.changedTouches[0].clientX - touch; setTouch(null); if (n > 1 && Math.abs(d) > 45) setAt(i + (d < 0 ? 1 : -1)); }}>
       {near.map((s) => <HeroImage key={s.id} slide={s} active={s === slide} />)}
-      <div className="hero-text"><h1>{tagline}</h1>{slide?.title && <p>{slide.title}</p>}</div>
+      <div className="hero-text"><h1>{local(settings, 'tagline')}</h1>{slide?.title && <p>{local(slide, 'title')}</p>}</div>
       {n > 1 && <>
-        <button className="prev" aria-label="আগের ছবি" onClick={() => setAt(i - 1)}><Icon name="back" /></button>
-        <button className="next" aria-label="পরের ছবি" onClick={() => setAt(i + 1)}><Icon name="arrow" /></button>
+        <button className="prev" aria-label={t('আগের ছবি')} onClick={() => setAt(i - 1)}><Icon name="back" /></button>
+        <button className="next" aria-label={t('পরের ছবি')} onClick={() => setAt(i + 1)}><Icon name="arrow" /></button>
         {n <= 8
-          ? <div className="dots">{slides.map((s, k) => <button key={s.id} aria-label={`ছবি ${bn(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)} />)}</div>
-          : <div className="dots count">{bn(i + 1)} / {bn(n)}</div>}
+          ? <div className="dots">{slides.map((s, k) => <button key={s.id} aria-label={`${t('ছবি')} ${num(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)} />)}</div>
+          : <div className="dots count">{num(i + 1)} / {num(n)}</div>}
       </>}
     </section>
   );
 }
 
 const Title = ({ children, to, more }: { children: string; to?: string; more?: string }) => (
-  <div className="title"><h2>{children}</h2>{to && <Link to={to}>{more ?? 'সব দেখুন'} <Icon name="arrow" size={17} /></Link>}</div>
+  <div className="title"><h2>{children}</h2>{to && <Link to={to}>{more ?? t('সব দেখুন')} <Icon name="arrow" size={17} /></Link>}</div>
 );
 
 export function Home() {
@@ -85,58 +86,58 @@ export function Home() {
   return (
     <>
       <Hero />
-      <nav className="wrap services" aria-label="দ্রুত সেবা">{SERVICES.map(([l, u, icon]) => <Link key={u} to={u}><Icon name={icon} size={34} />{l}</Link>)}</nav>
+      <nav className="wrap services" aria-label={t('দ্রুত সেবা')}>{SERVICES.map(([l, u, icon]) => <Link key={u} to={u}><Icon name={icon} size={34} />{tr(l)}</Link>)}</nav>
 
       <div className="wrap front">
         <section>
-          <Title to="/notices" more="সকল নোটিশ">নোটিশ বোর্ড</Title>
-          <Each q={{ ...latest, data: all }} empty="এখনো কোনো নোটিশ নেই।">{([first, ...rest]) => (
+          <Title to="/notices" more={t('সকল নোটিশ')}>{t('নোটিশ বোর্ড')}</Title>
+          <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')}>{([first, ...rest]) => (
             <div className="board">
-              <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? 'গুরুত্বপূর্ণ' : 'সর্বশেষ'}</b><strong>{first.title}</strong><small>{first.category}</small></span><Views n={first.views} /></Link>
-              <ul className="notices">{rest.slice(0, 6).map((n) => <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{n.title}<small>{n.category}{isNew(n.date) && <b className="new">নতুন</b>}</small></span><Views n={n.views} /></Link></li>)}</ul>
+              <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
+              <ul className="notices">{rest.slice(0, 6).map((n) => <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>)}</ul>
             </div>
           )}</Each>
         </section>
         <section className="principal">
-          <Avatar src={s.principalPhoto} name={s.principalName} />
-          <h2>অধ্যক্ষের বাণী</h2>
-          <p className="message">{s.principalMessage}</p>
-          <p><b>{s.principalName}</b><br /><small>অধ্যক্ষ</small></p>
-          <Link to="/principal">পুরো বাণী পড়ুন <Icon name="arrow" size={17} /></Link>
+          <Avatar src={s.principalPhoto} name={local(s, 'principalName')} />
+          <h2>{t('অধ্যক্ষের বাণী')}</h2>
+          <p className="message">{local(s, 'principalMessage')}</p>
+          <p><b>{local(s, 'principalName')}</b><br /><small>{t('অধ্যক্ষ')}</small></p>
+          <Link to="/principal">{t('পুরো বাণী পড়ুন')}{' '}<Icon name="arrow" size={17} /></Link>
         </section>
       </div>
 
       <section className="doors"><div className="wrap">
-        <h2>কোন কোর্সে পড়তে চান?</h2>
-        <Each q={courses} empty="কোর্সের তথ্য শীঘ্রই যোগ করা হবে।">{(rows) => (
-          <div className="door-row">{[...rows].sort(byOrder).map((c) => <Link key={c.id} to="/courses" className="door"><strong>{c.name}</strong><p>{c.description}</p><span>বিস্তারিত <Icon name="arrow" size={17} /></span></Link>)}</div>
+        <h2>{t('কোন কোর্সে পড়তে চান?')}</h2>
+        <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => (
+          <div className="door-row">{[...rows].sort(byOrder).map((c) => <Link key={c.id} to="/courses" className="door"><strong>{local(c, 'name')}</strong><p>{local(c, 'description')}</p><span>{t('বিস্তারিত')}{' '}<Icon name="arrow" size={17} /></span></Link>)}</div>
         )}</Each>
       </div></section>
 
       <section className="apply"><div className="wrap">
-        <div><h2>{s.admissionOpen ? 'ঘরে বসেই ভর্তির আবেদন' : 'ভর্তির আবেদনের অবস্থা জানুন'}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? 'আবেদন শুরু করুন' : 'অবস্থা দেখুন'} <Icon name="arrow" size={18} /></Link></div>
-        <ol><li><b>ফরম পূরণ করুন</b>মোবাইল থেকেই নাম, ঠিকানা ও এসএসসির তথ্য দিন।</li><li><b>কোড লিখে রাখুন</b>জমা দিলেই একটি ট্র্যাকিং কোড পাবেন।</li><li><b>অবস্থা জানুন</b>কোড দিয়ে যেকোনো সময় ফল দেখুন।</li></ol>
+        <div><h2>{s.admissionOpen ? t('ঘরে বসেই ভর্তির আবেদন') : t('ভর্তির আবেদনের অবস্থা জানুন')}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? t('আবেদন শুরু করুন') : t('অবস্থা দেখুন')} <Icon name="arrow" size={18} /></Link></div>
+        <ol><li><b>{t('ফরম পূরণ করুন')}</b>{t('মোবাইল থেকেই নাম, ঠিকানা ও এসএসসির তথ্য দিন।')}</li><li><b>{t('কোড লিখে রাখুন')}</b>{t('জমা দিলেই একটি ট্র্যাকিং কোড পাবেন।')}</li><li><b>{t('অবস্থা জানুন')}</b>{t('কোড দিয়ে যেকোনো সময় ফল দেখুন।')}</li></ol>
       </div></section>
 
       <section className="section"><div className="wrap">
-        <Title to="/people/teacher" more="সকল শিক্ষক">আমাদের শিক্ষকমন্ডলী</Title>
-        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty="শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।">{(rows) => <div className="cards four">{rows.slice(0, 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
+        <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{t('আমাদের শিক্ষকমন্ডলী')}</Title>
+        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <div className="cards four">{rows.slice(0, 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
       </div></section>
 
       <section className="section pale"><div className="wrap">
-        <Title to="/news" more="সব সংবাদ">সংবাদ ও আয়োজন</Title>
-        <Each q={news} empty="এখনো কোনো সংবাদ নেই।">{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+        <Title to="/news" more={t('সব সংবাদ')}>{t('সংবাদ ও আয়োজন')}</Title>
+        <Each q={news} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
       </div></section>
 
       <section className="section"><div className="wrap">
-        <Title to="/gallery" more="পুরো গ্যালারী">কলেজের মুহূর্ত</Title>
-        <Each q={gallery} empty="এখনো কোনো ছবি যোগ করা হয়নি।">{(rows) => <div className="mosaic">{rows.map((p) => <Link key={p.id} to="/gallery"><img src={p.image} alt="" loading="lazy" /><span>{p.title}</span></Link>)}</div>}</Each>
+        <Title to="/gallery" more={t('পুরো গ্যালারী')}>{t('কলেজের মুহূর্ত')}</Title>
+        <Each q={gallery} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(rows) => <div className="mosaic">{rows.map((p) => <Link key={p.id} to="/gallery"><img src={p.image} alt="" loading="lazy" /><span>{local(p, 'title')}</span></Link>)}</div>}</Each>
       </div></section>
 
       <section className="section directory"><div className="wrap">
-        <Title>একাডেমিক কর্নার</Title>
-        <div className="cards three">{CORNER.map((c) => <section key={c.title}><h3><Icon name={c.icon} size={26} />{c.title}</h3><ul>{c.links.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul></section>)}</div>
-        <h3 className="official">গুরুত্বপূর্ণ লিংক</h3>
+        <Title>{t('একাডেমিক কর্নার')}</Title>
+        <div className="cards three">{CORNER.map((c) => <section key={c.title}><h3><Icon name={c.icon} size={26} />{tr(c.title)}</h3><ul>{c.links.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul></section>)}</div>
+        <h3 className="official">{t('গুরুত্বপূর্ণ লিংক')}</h3>
         <ul className="links">{OFFICIAL.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul>
       </div></section>
     </>

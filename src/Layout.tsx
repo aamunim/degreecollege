@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { activeLang, local, setPrefs, SIZES, t, usePrefs } from './lib/i18n';
 import { store } from './lib/store';
-import { bn, bnDate, byOrder, today, useList, useSession, useSettings, weekday } from './lib/util';
+import { num, fmtDate, byOrder, dialable, today, useList, useSession, useSettings, weekday, whatsappLink } from './lib/util';
 import { Arcade, Icon, Logo } from './ui';
 
 type Item = { label: string; to: string };
@@ -18,7 +19,7 @@ export function Layout() {
   const nav = useRef<HTMLElement>(null);
 
   useEffect(() => { setMenu(false); setOpen(''); }, [location]);
-  useEffect(() => { document.title = s.name; }, [s.name]);
+  useEffect(() => { document.title = local(s, 'name'); }, [s.name, s.nameEn]);
   useEffect(() => {
     const away = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !nav.current?.contains(e.target as Node)) setOpen('');
@@ -28,43 +29,44 @@ export function Layout() {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away); };
   }, []);
 
-  const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: p.title, to: `/page/${p.id}` }));
+  const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: local(p, 'title'), to: `/page/${p.id}` }));
   const clubs = group('club');
   const entries: Entry[] = [
-    { label: 'হোম', to: '/' },
-    { label: 'প্রতিষ্ঠান সম্পর্কে', items: [...group('about'), { label: 'অধ্যক্ষের বাণী', to: '/principal' }, { label: 'যোগাযোগ', to: '/contact' }] },
-    { label: 'এডমিনিস্ট্রেশন', items: [
-      { label: 'শিক্ষকমন্ডলী', to: '/people/teacher' }, { label: 'আমাদের কর্মীরা', to: '/people/staff' },
-      { label: 'অবসরপ্রাপ্ত শিক্ষকমন্ডলী', to: '/people/retired' }] },
-    { label: 'নোটিশ', items: [{ label: 'সকল নোটিশ', to: '/notices' },
-      ...courses.map((c) => ({ label: `${c.name} নোটিশ`, to: `/notices?category=${encodeURIComponent(c.name)}` }))] },
-    { label: 'একাডেমিক কর্নার', items: [
-      { label: 'কোর্সসমূহ', to: '/courses' }, { label: 'সিলেবাস', to: '/files/syllabus' }, { label: 'ক্লাস রুটিন', to: '/routine' },
-      { label: 'পরীক্ষার রুটিন', to: '/files/exam' }, { label: 'পরীক্ষার ফলাফল', to: '/files/result' }, { label: 'ফর্ম ও ফাইল', to: '/files/form' }] },
-    { label: 'সংবাদ', to: '/news' },
-    ...(clubs.length ? [{ label: 'ক্লাব ও সংগঠন', items: clubs }] : []),
-    { label: 'গ্যালারী', to: '/gallery' },
-    { label: 'ভর্তি', to: '/admission' },
+    { label: t('হোম'), to: '/' },
+    { label: t('প্রতিষ্ঠান সম্পর্কে'), items: [...group('about'), { label: t('অধ্যক্ষের বাণী'), to: '/principal' }, { label: t('যোগাযোগ'), to: '/contact' }] },
+    { label: t('এডমিনিস্ট্রেশন'), items: [
+      { label: t('শিক্ষকমন্ডলী'), to: '/people/teacher' }, { label: t('আমাদের কর্মীরা'), to: '/people/staff' },
+      { label: t('অবসরপ্রাপ্ত শিক্ষকমন্ডলী'), to: '/people/retired' }] },
+    { label: t('নোটিশ'), items: [{ label: t('সকল নোটিশ'), to: '/notices' },
+      ...courses.map((c) => ({ label: `${local(c, 'name')} ${t('নোটিশ')}`, to: `/notices?category=${encodeURIComponent(c.name)}` }))] },
+    { label: t('একাডেমিক কর্নার'), items: [
+      { label: t('কোর্সসমূহ'), to: '/courses' }, { label: t('সিলেবাস'), to: '/files/syllabus' }, { label: t('ক্লাস রুটিন'), to: '/routine' },
+      { label: t('পরীক্ষার রুটিন'), to: '/files/exam' }, { label: t('পরীক্ষার ফলাফল'), to: '/files/result' }, { label: t('ফর্ম ও ফাইল'), to: '/files/form' }] },
+    { label: t('সংবাদ'), to: '/news' },
+    ...(clubs.length ? [{ label: t('ক্লাব ও সংগঠন'), items: clubs }] : []),
+    { label: t('গ্যালারী'), to: '/gallery' },
+    { label: t('ভর্তি'), to: '/admission' },
   ];
-  const account = session ? { label: session.role === 'admin' ? 'এডমিন প্যানেল' : 'আমার পাতা', to: `/${session.role}` } : { label: 'লগইন', to: '/login' };
-  const facts = [s.established && `স্থাপিত: ${bn(s.established)}`, s.eiin && `EIIN: ${bn(s.eiin)}`, s.address].filter(Boolean).join(', ');
+  const account = session ? { label: session.role === 'admin' ? t('এডমিন প্যানেল') : t('আমার পাতা'), to: `/${session.role}` } : { label: t('লগইন'), to: '/login' };
+  const facts = [s.established && `${t('স্থাপিত')}: ${num(s.established)}`, s.eiin && `EIIN: ${num(s.eiin)}`, s.address && local(s, 'address')].filter(Boolean).join(', ');
 
   return (
     <>
-      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>মূল অংশে যান</a>
-      {store.demo && <p className="demo">ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।</p>}
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('মূল অংশে যান')}</a>
+      {store.demo && <p className="demo">{t('ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।')}</p>}
       <div className="topline"><div className="wrap">
-        <span>{weekday()}, {bnDate(today())}</span>
+        <span className="topline-date">{weekday()}, {fmtDate(today())}</span>
         <span className="topline-contact">{s.phone && <a href={`tel:${s.phone}`}><Icon name="phone" size={15} /> {s.phone}</a>}{s.email && <a href={`mailto:${s.email}`}><Icon name="mail" size={15} /> {s.email}</a>}</span>
+        <Controls />
         <Link to={account.to}><Icon name="person" size={16} /> {account.label}</Link>
       </div></div>
       <header className="masthead"><div className="wrap">
-        <Link to="/" className="brand"><Logo /><span><strong>{s.name}</strong><em lang="en">{s.nameEn}</em>{facts && <small>{facts}</small>}</span></Link>
-        <Link to="/admission" className="btn gold">ভর্তির আবেদন <Icon name="arrow" size={18} /></Link>
+        <Link to="/" className="brand"><Logo /><span><strong>{local(s, 'name')}</strong>{s.nameEn && (activeLang() === 'en' ? <em lang="bn">{s.name}</em> : <em lang="en">{s.nameEn}</em>)}{facts && <small>{facts}</small>}</span></Link>
+        <Link to="/admission" className="btn gold">{t('ভর্তির আবেদন')}{' '}<Icon name="arrow" size={18} /></Link>
       </div></header>
-      <nav className="nav" ref={nav} aria-label="প্রধান মেনু">
+      <nav className="nav" ref={nav} aria-label={t('প্রধান মেনু')}>
         <div className="wrap">
-          <button className="burger" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /> মেনু</button>
+          <button className="burger" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} />{' '}{t('মেনু')}</button>
           <ul className={menu ? 'open' : ''}>
             {entries.map((e) => 'to' in e
               ? <li key={e.label}><NavLink to={e.to} end>{e.label}</NavLink></li>
@@ -80,25 +82,55 @@ export function Layout() {
       <main id="main" tabIndex={-1}><Outlet /></main>
       <footer className="footer"><Arcade />
         <div className="wrap footer-grid">
-          <div><Logo /><p>{s.name}</p></div>
-          <div><h3>যোগাযোগ</h3><ContactLines /></div>
-          <div><h3>প্রতিষ্ঠান</h3><Link to="/page/history">প্রতিষ্ঠানের ইতিহাস</Link><Link to="/people/teacher">শিক্ষকমন্ডলী</Link><Link to="/news">সংবাদ এবং ইভেন্ট</Link><Link to="/gallery">ফটো গ্যালারী</Link></div>
-          <div><h3>একাডেমিক</h3><Link to="/notices">নোটিশ</Link><Link to="/admission">ভর্তির আবেদন</Link><Link to="/files/syllabus">সিলেবাস</Link><Link to="/routine">ক্লাস রুটিন</Link></div>
+          <div><Logo /><p>{local(s, 'name')}</p></div>
+          <div><h3>{t('যোগাযোগ')}</h3><ContactLines /></div>
+          <div><h3>{t('প্রতিষ্ঠান')}</h3><Link to="/page/history">{t('প্রতিষ্ঠানের ইতিহাস')}</Link><Link to="/people/teacher">{t('শিক্ষকমন্ডলী')}</Link><Link to="/news">{t('সংবাদ এবং ইভেন্ট')}</Link><Link to="/gallery">{t('ফটো গ্যালারী')}</Link></div>
+          <div><h3>{t('একাডেমিক')}</h3><Link to="/notices">{t('নোটিশ')}</Link><Link to="/admission">{t('ভর্তির আবেদন')}</Link><Link to="/files/syllabus">{t('সিলেবাস')}</Link><Link to="/routine">{t('ক্লাস রুটিন')}</Link></div>
         </div>
-        <div className="wrap copyright">© {bn(new Date().getFullYear())} {s.name}। সর্বস্বত্ব সংরক্ষিত।</div>
+        <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}</div>
       </footer>
+      <Floating />
     </>
   );
 }
 
 export function ContactLines() {
   const s = useSettings();
-  if (!s.phone && !s.email && !s.address) return <p>যোগাযোগের তথ্য শীঘ্রই যোগ করা হবে।</p>;
+  if (!s.phone && !s.email && !s.address) return <p>{t('যোগাযোগের তথ্য শীঘ্রই যোগ করা হবে।')}</p>;
   return (
     <div className="contact-lines">
       {s.phone && <a href={`tel:${s.phone}`}><Icon name="phone" size={16} /> {s.phone}</a>}
       {s.email && <a href={`mailto:${s.email}`}><Icon name="mail" size={16} /> {s.email}</a>}
-      {s.address && <span><Icon name="pin" size={16} /> {s.address}</span>}
+      {s.address && <span><Icon name="pin" size={16} /> {local(s, 'address')}</span>}
+    </div>
+  );
+}
+
+/** Language, text size and dark mode. */
+function Controls() {
+  const { lang, dark, size } = usePrefs();
+  return (
+    <span className="controls">
+      <button lang={lang === 'bn' ? 'en' : 'bn'} onClick={() => setPrefs({ lang: lang === 'bn' ? 'en' : 'bn' })}>{lang === 'bn' ? 'English' : 'বাংলা'}</button>
+      <button aria-label={t('লেখা ছোট করুন')} title={t('লেখা ছোট করুন')} disabled={size === 0} onClick={() => setPrefs({ size: size - 1 })}>{lang === 'bn' ? 'অ' : 'A'}−</button>
+      <button className="bigger" aria-label={t('লেখা বড় করুন')} title={t('লেখা বড় করুন')} disabled={size === SIZES.length - 1} onClick={() => setPrefs({ size: size + 1 })}>{lang === 'bn' ? 'অ' : 'A'}+</button>
+      <button aria-label={t('ডার্ক মোড')} title={t('ডার্ক মোড')} aria-pressed={dark} onClick={() => setPrefs({ dark: !dark })}><Icon name={dark ? 'sun' : 'moon'} size={18} /></button>
+    </span>
+  );
+}
+
+/** Call and WhatsApp. Placeholder numbers show only in the demo, where they explain themselves. */
+function Floating() {
+  const s = useSettings();
+  const call = dialable(s.phone) && `tel:${dialable(s.phone)}`;
+  const chat = whatsappLink(s.whatsapp);
+  const link = (href: string, name: string, label: string, icon: React.ReactNode) =>
+    href ? <a className={name} href={href} aria-label={label} title={label} {...(name === 'chat' && { target: '_blank', rel: 'noreferrer' })}>{icon}</a>
+      : store.demo && <button className={name} aria-label={label} title={label} onClick={() => alert(t('এডমিন প্যানেল থেকে আসল নম্বর বসালে বাটনটি চালু হবে।'))}>{icon}</button>;
+  return (
+    <div className="floating">
+      {link(chat, 'chat', t('WhatsApp-এ লিখুন'), <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>)}
+      {link(call, 'call', t('কল করুন'), <Icon name="phone" size={25} />)}
     </div>
   );
 }
