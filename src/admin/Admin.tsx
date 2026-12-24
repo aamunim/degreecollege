@@ -185,12 +185,12 @@ function Overview() {
   const fill = async () => {
     try {
       // Settings last: its absence is what keeps this button available after a partial failure.
-      for (const col of ['courses', 'pages', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
+      for (const col of ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'settings'] as const) for (const { id, ...data } of starter[col]) await store.save(col as Col, data as never, id);
       setup.reload();
     } catch { setFailed(true); }
   };
   return <><h1>ড্যাশবোর্ড</h1>
-    {setup.data === null && <div className="box"><h2>শুরু করুন</h2><p>ডেটাবেস এখনো খালি। মেনুর পাতা ও কোর্সের প্রাথমিক কাঠামো বসিয়ে নিন, পরে সম্পাদনা করতে পারবেন।</p><button className="btn" onClick={fill}>প্রাথমিক কাঠামো বসান</button>{failed && <p className="error">বসানো যায়নি। আবার চেষ্টা করুন।</p>}</div>}
+    {setup.data === null && <div className="box"><h2>শুরু করুন</h2><p>ডেটাবেস এখনো খালি। এক ক্লিকে নমুনা তথ্য (পাতা, কোর্স, নোটিশ, সংবাদ, শিক্ষক, রুটিন) বসিয়ে নিন, পরে সম্পাদনা করতে পারবেন।</p><button className="btn" onClick={fill}>নমুনা তথ্য বসান</button>{failed && <p className="error">বসানো যায়নি। আবার চেষ্টা করুন।</p>}</div>}
     <div className="tiles">{tiles.map(([l, n, to]) => <Link key={to} to={`/admin/${to}`}><b>{n === undefined ? '…' : bn(n)}</b>{l}</Link>)}</div></>;
 }
 

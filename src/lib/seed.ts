@@ -2,7 +2,8 @@ import type { Collections, Settings } from './types';
 
 export const defaultSettings: Settings = {
   id: 'site', name: 'হাজী কেরামত আলী ডিগ্রী কলেজ', nameEn: 'Hazi Keramat Ali Degree College',
-  address: '', phone: '', email: '', eiin: '', established: '',
+  // Obvious placeholders. bKash/Nagad stay empty so nobody can send money to a made-up number.
+  address: 'কলেজের ঠিকানা (নমুনা)', phone: '01XXXXXXXXX', email: 'info@example.com', eiin: 'XXXXXX', established: 'XXXX',
   principalName: 'অধ্যক্ষের নাম', principalPhoto: '',
   principalMessage:
     'আসসালামু আলাইকুম। হাজী কেরামত আলী ডিগ্রী কলেজের ওয়েবসাইটে আপনাকে স্বাগতম। এটি একটি নমুনা বাণী। এডমিন প্যানেলের "কলেজের তথ্য" থেকে অধ্যক্ষের নাম, ছবি ও বাণী বসিয়ে দিন।',
@@ -23,7 +24,7 @@ const routine = (id: string, program: string, day: string, time: string, subject
   id, program, day, time, subject, teacher: '', room: '১০১',
 });
 
-/** Structure a new site needs. Also offered to an admin whose Firestore is still empty. */
+/** Public sample content. Also offered to an admin whose Firestore is still empty. */
 export const starter = {
   settings: [defaultSettings],
   courses: [
@@ -37,10 +38,6 @@ export const starter = {
     page('rover', 'রোভার স্কাউটস', 'club', 1), page('red-crescent', 'রেড ক্রিসেন্ট', 'club', 2),
     page('science', 'বিজ্ঞান ক্লাব', 'club', 3), page('blood', 'ব্লাড ডোনেশন ক্লাব', 'club', 4),
   ],
-} satisfies Partial<{ [C in keyof Collections]: Collections[C][] }>;
-
-export const seed = {
-  ...starter,
   notices: [
     notice('n1', '2026-12-22', 'এইচএসসি', 'একাদশ শ্রেণির অর্ধ-বার্ষিক পরীক্ষার সময়সূচী প্রকাশ প্রসঙ্গে', true),
     notice('n2', '2026-12-20', 'ডিগ্রী (পাস)', 'ডিগ্রী (পাস) ১ম বর্ষে ভর্তির আবেদন সংক্রান্ত বিজ্ঞপ্তি'),
@@ -58,11 +55,15 @@ export const seed = {
     teacher(1, 'অধ্যক্ষ', ''), teacher(2, 'সহকারী অধ্যাপক', 'বাংলা'), teacher(3, 'সহকারী অধ্যাপক', 'ইংরেজি'),
     teacher(4, 'প্রভাষক', 'হিসাববিজ্ঞান'), teacher(5, 'প্রভাষক', 'পদার্থবিজ্ঞান'), teacher(6, 'অফিস সহকারী', '', 'staff'),
   ],
-  files: [], gallery: [],
   routines: [
     routine('r1', 'এইচএসসি', 'রবিবার', '10:00', 'বাংলা'), routine('r2', 'এইচএসসি', 'রবিবার', '10:45', 'ইংরেজি'),
     routine('r3', 'এইচএসসি', 'সোমবার', '10:00', 'আইসিটি'), routine('r4', 'ডিগ্রী (পাস)', 'রবিবার', '11:30', 'রাষ্ট্রবিজ্ঞান'),
   ],
+} satisfies Partial<{ [C in keyof Collections]: Collections[C][] }>;
+
+export const seed = {
+  ...starter,
+  files: [], gallery: [],
   students: [{ id: 's1', name: 'নমুনা শিক্ষার্থী', roll: '1001', program: 'এইচএসসি', session: '2026-27', phone: '' }],
   results: [{
     id: 'x1', studentUid: 's1', exam: 'অর্ধ-বার্ষিক পরীক্ষা', year: '2026', gpa: '4.50',
