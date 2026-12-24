@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { starter } from '../lib/seed';
 import { store } from '../lib/store';
 import { bn, bnDate, byOrder, clearCache, en, shrinkImage, STATUS, today, useDoc, useList, useSession, useSettings } from '../lib/util';
-import type { Admission, Col, Payment, Status } from '../lib/types';
+import type { Admission, Col, Status } from '../lib/types';
 import { Each, Icon, Loading, StatusTag } from '../ui';
 import { schemas, settingsFields, type Field, type Schema } from './schema';
 
@@ -15,7 +15,7 @@ function useStudentNames() {
   return Object.fromEntries(data.map((s) => [s.id, `${s.name} (${bn(s.roll)})`]));
 }
 
-function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknown; photo?: string; setPhoto: (v: string) => void; editing: boolean }) {
+function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknown; photo?: string; setPhoto: (v: string, full?: string) => void; editing: boolean }) {
   const courses = [...(useList('courses').data ?? [])].sort(byOrder).map((c) => c.name);
   const students = useStudentNames();
   const [error, setError] = useState('');
@@ -32,7 +32,7 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
     <input type="file" accept="image/*" onChange={async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      try { setPhoto(await shrinkImage(file, 1280, 350_000)); setError(''); } catch { setError('ছবিটি খোলা যায়নি। JPG বা PNG দিন।'); }
+      try { const [side, max] = f.size!; setPhoto(await shrinkImage(file, side, max), f.full ? await shrinkImage(file, 1400, 250_000) : ''); setError(''); } catch { setError('ছবিটি খোলা যায়নি। JPG বা PNG দিন।'); }
     }} />
     {error && <span className="error">{error}</span>}
     {photo && <span className="picked"><img src={photo} alt="" /><button type="button" className="link" onClick={() => setPhoto('')}>ছবি সরান</button></span>}
@@ -42,8 +42,8 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
   return <input {...base} type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined} readOnly={f.fixed && editing} defaultValue={String(value ?? (f.type === 'date' ? today() : f.type === 'number' ? 0 : ''))} />;
 }
 
-const LATIN = ['phone', 'roll', 'gpa', 'year', 'eiin', 'established', 'bkash', 'nagad', 'session'];
-function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row; extra?: boolean; save: (data: Record<string, unknown>, password: string) => Promise<unknown>; cancel?: () => void }) {
+const LATIN = ['phone', 'roll', 'gpa', 'year', 'eiin', 'established', 'session'];
+function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row; extra?: boolean; save: (data: Record<string, unknown>, password: string, fullPhoto: string) => Promise<unknown>; cancel?: () => void }) {
   const [photos, setPhotos] = useState<Record<string, string>>(() => Object.fromEntries(fields.filter((f) => f.type === 'image').map((f) => [f.key, String(row?.[f.key] ?? '')])));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +66,7 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
     if (fields.some((f) => f.key === 'slider') && !data.image) return setMessage({ ok: false, text: 'একটি ছবি বাছাই করুন।' });
     if ('present' in data && Number(data.present) > Number(data.total)) return setMessage({ ok: false, text: 'উপস্থিতি মোট ক্লাসের বেশি হতে পারে না।' });
     setBusy(true); setMessage(null);
-    try { await save(data, String(fd.get('password') ?? '')); setMessage({ ok: true, text: 'সংরক্ষণ হয়েছে।' }); }
+    try { await save(data, String(fd.get('password') ?? ''), photos.full ?? ''); setMessage({ ok: true, text: 'সংরক্ষণ হয়েছে।' }); }
     catch (err) {
       const taken = String((err as { code?: string }).code ?? err).includes('email-already-in-use');
       setMessage({ ok: false, text: taken ? 'এই রোলে আগেই একটি একাউন্ট আছে।' : 'সংরক্ষণ হয়নি। ইন্টারনেট সংযোগ ও এডমিন অনুমতি দেখুন।' });
@@ -78,7 +78,7 @@ function Form({ fields, row, extra, save, cancel }: { fields: Field[]; row?: Row
         {fields.map((f) => (
           <label key={f.key} className={`${f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'radio' : ''}`}>
             <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
-            <Input f={f} value={row?.[f.key]} photo={photos[f.key]} setPhoto={(v) => setPhotos((p) => ({ ...p, [f.key]: v }))} editing={Boolean(row)} />
+            <Input f={f} value={row?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => setPhotos((p) => ({ ...p, [f.key]: v, full }))} editing={Boolean(row)} />
             {f.hint && <small>{f.hint}</small>}
           </label>
         ))}
@@ -111,11 +111,19 @@ function Crud({ schema }: { schema: Schema }) {
     const row = editing === 'new' ? undefined : editing;
     const newStudent = schema.col === 'students' && !row;
     return <><h1>{schema.one} {row ? 'সম্পাদনা' : 'যোগ করুন'}</h1><Form fields={schema.fields} row={row} extra={newStudent} cancel={() => setEditing(null)}
-      save={async (data, password) => { if (newStudent) await store.addStudent(data as never, password); else await store.save(schema.col, data as never, row?.id); finish(); }} /></>;
+      save={async (data, password, fullPhoto) => {
+        if (newStudent) await store.addStudent(data as never, password);
+        else {
+          if (schema.col === 'gallery') data.photoId = fullPhoto ? await store.save('photos', { image: fullPhoto }) : row?.photoId ?? '';
+          await store.save(schema.col, data as never, row?.id);
+          if (fullPhoto && row?.photoId) await store.remove('photos', String(row.photoId)).catch(() => {});
+        }
+        finish();
+      }} /></>;
   }
   const remove = async (row: Row) => {
     if (!confirm('মুছে ফেলবেন? এটি আর ফেরানো যাবে না।')) return;
-    try { await store.remove(schema.col, row.id); setError(''); q.reload(); } catch { setError('মুছে ফেলা যায়নি।'); }
+    try { await store.remove(schema.col, row.id); if (row.photoId) await store.remove('photos', String(row.photoId)); setError(''); q.reload(); } catch { setError('মুছে ফেলা যায়নি।'); }
   };
   const text = (r: Row) => cols.map((c) => (c.type === 'student' ? names[String(r[c.key])] : c.type === 'image' ? '' : r[c.key])).join(' ').toLowerCase();
   const rows = (q.data as Row[] | undefined)?.filter((r) => en(text(r)).includes(en(search).toLowerCase()))
@@ -156,17 +164,6 @@ function Admissions() {
         <Decide status={a.status} act={async (s) => { await store.decideAdmission(a.id, s); q.reload(); }} /></div></article>
     ))}</div>}</Each></>;
 }
-function Payments() {
-  const q = useList('payments');
-  const names = useStudentNames();
-  const [filter, setFilter] = useState<Status | ''>('pending');
-  const reused = (p: Payment) => q.data!.some((o) => o.id !== p.id && o.trxId === p.trxId && o.status !== 'rejected');
-  return <><h1>ফি যাচাই</h1><p className="muted">অনুমোদনের আগে বিকাশ/নগদ একাউন্টে TrxID মিলিয়ে নিন।</p><StatusFilter value={filter} set={setFilter} />
-    <Each q={{ ...q, data: q.data?.filter((p) => !filter || p.status === filter) }} empty="এখানে কোনো পেমেন্ট নেই।">{(rows) => <div className="scroll"><table><thead><tr><th>শিক্ষার্থী</th><th>টাকা</th><th>মাধ্যম</th><th>প্রেরক</th><th>TrxID</th><th>তারিখ</th><th>অবস্থা</th></tr></thead><tbody>{[...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((p) => (
-      <tr key={p.id}><td>{names[p.studentUid] ?? '-'}</td><td>{bn(p.amount)}</td><td>{p.method === 'bkash' ? 'বিকাশ' : 'নগদ'}</td><td>{p.sender}</td><td>{p.trxId}{reused(p) && <span className="error"> একই TrxID আগেও এসেছে</span>}</td><td>{bnDate(p.createdAt)}</td><td><Decide status={p.status} act={async (s) => { await store.decidePayment(p, s); q.reload(); }} /></td></tr>
-    ))}</tbody></table></div>}</Each></>;
-}
-
 function SettingsForm() {
   const q = useDoc('settings', 'site');
   const s = useSettings();
@@ -178,10 +175,10 @@ function SettingsForm() {
 function Overview() {
   const setup = useDoc('settings', 'site');
   const [failed, setFailed] = useState(false);
-  const admissions = useList('admissions').data, payments = useList('payments').data, students = useList('students').data, notices = useList('notices').data;
+  const admissions = useList('admissions').data, students = useList('students').data, notices = useList('notices').data;
   const waiting = (l?: { status: Status }[]) => l?.filter((x) => x.status === 'pending').length;
   const tiles: [string, number | undefined, string][] = [
-    ['নতুন ভর্তির আবেদন', waiting(admissions), 'admissions'], ['যাচাই বাকি পেমেন্ট', waiting(payments), 'payments'], ['মোট শিক্ষার্থী', students?.length, 'students'], ['মোট নোটিশ', notices?.length, 'notices']];
+    ['নতুন ভর্তির আবেদন', waiting(admissions), 'admissions'], ['মোট শিক্ষার্থী', students?.length, 'students'], ['মোট নোটিশ', notices?.length, 'notices']];
   const fill = async () => {
     try {
       // Settings last: its absence is what keeps this button available after a partial failure.
@@ -201,7 +198,7 @@ export default function Admin() {
   if (session === undefined) return <Loading />;
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== 'admin') return <Navigate to="/student" replace />;
-  const special: Record<string, [string, () => React.ReactNode]> = { '': ['ড্যাশবোর্ড', Overview], admissions: ['ভর্তির আবেদন', Admissions], payments: ['ফি যাচাই', Payments], settings: ['কলেজের তথ্য', SettingsForm] };
+  const special: Record<string, [string, () => React.ReactNode]> = { '': ['ড্যাশবোর্ড', Overview], admissions: ['ভর্তির আবেদন', Admissions], settings: ['কলেজের তথ্য', SettingsForm] };
   const schema = schemas.find((s) => s.col === section);
   const View = special[section]?.[1];
   const item = (to: string, label: string) => <NavLink key={to} to={`/admin${to && `/${to}`}`} end>{label}</NavLink>;
@@ -211,7 +208,7 @@ export default function Admin() {
       <aside>
         <div className="admin-top"><strong>এডমিন প্যানেল</strong><button aria-expanded={menu} aria-label="মেনু" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} /></button></div>
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
-          {item('', 'ড্যাশবোর্ড')}{item('admissions', 'ভর্তির আবেদন')}{item('payments', 'ফি যাচাই')}
+          {item('', 'ড্যাশবোর্ড')}{item('admissions', 'ভর্তির আবেদন')}
           <h2>ওয়েবসাইট</h2>{of('notices', 'news', 'gallery', 'teachers', 'courses', 'pages', 'routines', 'files')}
           <h2>শিক্ষার্থী</h2>{of('students', 'results', 'attendance', 'fees')}
           <h2>সেটিংস</h2>{item('settings', 'কলেজের তথ্য')}<Link to="/">ওয়েবসাইট দেখুন</Link><button onClick={() => store.logout()}>লগআউট</button>

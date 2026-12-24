@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bn, bnDate, byDate, byOrder, isNew, useDoc, useList, useSettings } from '../lib/util';
+import { bn, bnDate, byDate, byOrder, isNew, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
 import type { News, Photo, Teacher } from '../lib/types';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame } from '../ui';
 import { ContactLines } from '../Layout';
@@ -90,12 +90,13 @@ export function Files() {
 }
 export function Gallery() {
   const [open, setOpen] = useState<Photo | null>(null);
+  const full = useFullPhoto(open ?? undefined);
   return (
     <PageFrame title="ফটো গ্যালারী">
       <Each q={useList('gallery')} empty="এখনো কোনো ছবি যোগ করা হয়নি।">{(rows) => (
         <div className="photos">{[...rows].sort(byDate).map((p) => <button key={p.id} onClick={() => setOpen(p)}><img src={p.image} alt={p.title} loading="lazy" /></button>)}</div>
       )}</Each>
-      {open && <dialog className="lightbox" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(null)} onClick={() => setOpen(null)}><img src={open.image} alt={open.title} /><p>{open.title}</p><button className="btn">বন্ধ করুন</button></dialog>}
+      {open && <dialog className="lightbox" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(null)} onClick={() => setOpen(null)}><img src={full} alt={open.title} /><p>{open.title}</p><button className="btn">বন্ধ করুন</button></dialog>}
     </PageFrame>
   );
 }

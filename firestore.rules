@@ -14,8 +14,8 @@ service cloud.firestore {
 
     // Public website content
     match /{col}/{id} {
-      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'routines'];
-      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'routines'] && isAdmin();
+      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'photos', 'routines'];
+      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'photos', 'routines'] && isAdmin();
     }
 
     match /students/{uid} {
@@ -26,21 +26,6 @@ service cloud.firestore {
     match /{col}/{id} {
       allow read: if col in ['results', 'attendance', 'fees'] && (isAdmin() || owns(resource.data));
       allow write: if col in ['results', 'attendance', 'fees'] && isAdmin();
-    }
-
-    // Students report a bKash/Nagad payment; only an admin can verify it.
-    match /payments/{id} {
-      allow read: if isAdmin() || owns(resource.data);
-      allow update, delete: if isAdmin();
-      allow create: if owns(request.resource.data)
-        && request.resource.data.keys().hasOnly(['feeId', 'studentUid', 'method', 'trxId', 'sender', 'amount', 'status', 'createdAt'])
-        && request.resource.data.status == 'pending'
-        && request.resource.data.method in ['bkash', 'nagad']
-        && text(request.resource.data.trxId, 30)
-        && text(request.resource.data.sender, 20)
-        && text(request.resource.data.createdAt, 40)
-        && get(/databases/$(db)/documents/fees/$(request.resource.data.feeId)).data.studentUid == request.auth.uid
-        && get(/databases/$(db)/documents/fees/$(request.resource.data.feeId)).data.amount == request.resource.data.amount;
     }
 
     // Anyone can apply. The full application is readable by admins only.

@@ -2,12 +2,12 @@ import type { Collections, Settings } from './types';
 
 export const defaultSettings: Settings = {
   id: 'site', name: 'হাজী কেরামত আলী ডিগ্রী কলেজ', nameEn: 'Hazi Keramat Ali Degree College',
-  // Obvious placeholders. bKash/Nagad stay empty so nobody can send money to a made-up number.
+  // Obvious placeholders, replaced from the admin panel.
   address: 'কলেজের ঠিকানা (নমুনা)', phone: '01XXXXXXXXX', email: 'info@example.com', eiin: 'XXXXXX', established: 'XXXX',
   principalName: 'অধ্যক্ষের নাম', principalPhoto: '',
   principalMessage:
     'আসসালামু আলাইকুম। হাজী কেরামত আলী ডিগ্রী কলেজের ওয়েবসাইটে আপনাকে স্বাগতম। এটি একটি নমুনা বাণী। এডমিন প্যানেলের "কলেজের তথ্য" থেকে অধ্যক্ষের নাম, ছবি ও বাণী বসিয়ে দিন।',
-  bkash: '', nagad: '', admissionOpen: true,
+  admissionOpen: true,
 };
 
 const page = (id: string, title: string, group: 'about' | 'club', order: number) => ({
@@ -77,7 +77,7 @@ export const seed = {
     { id: 'f1', studentUid: 's1', title: 'ডিসেম্বর মাসের বেতন', amount: 300, dueDate: '2026-12-31', paid: false },
     { id: 'f2', studentUid: 's1', title: 'নভেম্বর মাসের বেতন', amount: 300, dueDate: '2026-11-30', paid: true },
   ],
-  payments: [], admissions: [], admissionStatus: [],
+  photos: [], admissions: [], admissionStatus: [],
   logins: [
     { id: 'admin', password: 'admin1234', uid: 'admin', role: 'admin' },
     { id: '1001', password: 'demo1234', uid: 's1', role: 'student' },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { defaultSettings } from './seed';
-import { store } from './store';
+import { store, type Filter } from './store';
 import type { Col, Collections, Session } from './types';
 
 const BN = '০১২৩৪৫৬৭৮৯';
@@ -53,8 +53,8 @@ function useCached<T>(key: string, load: () => Promise<T>) {
   const current = state.key === key ? state : { data: undefined, error: undefined };
   return { data: current.data, error: current.error, reload };
 }
-export const useList = <C extends Col>(col: C, studentUid?: string) =>
-  useCached<Collections[C][]>(`${col}/${studentUid ?? ''}`, () => store.list(col, studentUid));
+export const useList = <C extends Col>(col: C, filter?: Filter) =>
+  useCached<Collections[C][]>(`${col}/${JSON.stringify(filter ?? {})}`, () => store.list(col, filter));
 export const useDoc = <C extends Col>(col: C, id: string) =>
   useCached<Collections[C] | null>(`${col}//${id}`, () => store.get(col, id));
 export const useSettings = () => ({ ...defaultSettings, ...useDoc('settings', 'site').data });
@@ -64,6 +64,23 @@ export function useSession() {
   useEffect(() => store.onSession((s) => { clearCache(); setSession(s); }), []);
   return session;
 }
+
+/**
+ * Full-size photos sit in their own collection so lists only download thumbnails.
+ * A photo document never changes (a new upload gets a new id), so the browser keeps a copy.
+ */
+async function fullPhoto(id: string) {
+  const key = `/__photo/${id}`;
+  const saved = 'caches' in window ? await caches.open('photos').catch(() => null) : null;
+  const hit = await saved?.match(key);
+  if (hit) return hit.text();
+  const image = (await store.get('photos', id))?.image ?? '';
+  if (image) await saved?.put(key, new Response(image)).catch(() => {});
+  return image;
+}
+/** The full photo once loaded, its thumbnail until then. */
+export const useFullPhoto = (p?: { photoId: string; image: string }) =>
+  useCached(`photo/${p?.photoId ?? ''}`, async () => (p?.photoId ? fullPhoto(p.photoId) : '')).data || p?.image;
 
 /** Photos are stored inside Firestore documents (max 1 MB), so shrink them first. */
 export async function shrinkImage(file: File, side: number, maxChars: number) {

@@ -6,6 +6,10 @@ export type Field = {
   key: string; label: string; optional?: boolean; hint?: string;
   type?: 'text' | 'textarea' | 'date' | 'month' | 'time' | 'number' | 'check' | 'image' | 'url' | 'course' | 'category' | 'student' | 'subjects';
   options?: Options; list?: boolean; fixed?: boolean;
+  /** Longest side in pixels and largest encoded size, for images. */
+  size?: [number, number];
+  /** Also keep a full-size copy in the photos collection. */
+  full?: boolean;
 };
 export type Schema = { col: Col; title: string; one: string; sort: string; desc?: boolean; fields: Field[] };
 const same = (a: string[]): Options => Object.fromEntries(a.map((x) => [x, x]));
@@ -17,9 +21,8 @@ export const settingsFields: Field[] = [
   { key: 'established', label: 'স্থাপিত (সাল)', optional: true }, { key: 'eiin', label: 'EIIN', optional: true },
   { key: 'phone', label: 'ফোন', optional: true }, { key: 'email', label: 'ইমেইল', optional: true },
   { key: 'address', label: 'ঠিকানা', optional: true },
-  { key: 'bkash', label: 'বিকাশ নম্বর', optional: true, hint: 'শিক্ষার্থীরা এই নম্বরে ফি পাঠাবে' }, { key: 'nagad', label: 'নগদ নম্বর', optional: true },
   { key: 'admissionOpen', label: 'ভর্তির আবেদন চালু', type: 'check' },
-  { key: 'principalName', label: 'অধ্যক্ষের নাম' }, { key: 'principalPhoto', label: 'অধ্যক্ষের ছবি', type: 'image' },
+  { key: 'principalName', label: 'অধ্যক্ষের নাম' }, { key: 'principalPhoto', label: 'অধ্যক্ষের ছবি', type: 'image', size: [480, 60_000] },
   { key: 'principalMessage', label: 'অধ্যক্ষের বাণী', type: 'textarea' },
 ];
 
@@ -28,13 +31,13 @@ export const schemas: Schema[] = [
     { key: 'title', label: 'শিরোনাম', list: true }, { key: 'category', label: 'বিভাগ', type: 'category', list: true },
     { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'pinned', label: 'হোমে সবার উপরে রাখুন', type: 'check' }, { key: 'body', label: 'বিস্তারিত', type: 'textarea' }] },
   { col: 'news', title: 'সংবাদ', one: 'সংবাদ', sort: 'date', desc: true, fields: [
-    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image' }, { key: 'body', label: 'বিস্তারিত', type: 'textarea' }] },
+    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', size: [800, 100_000] }, { key: 'body', label: 'বিস্তারিত', type: 'textarea' }] },
   { col: 'gallery', title: 'গ্যালারী ও স্লাইডার', one: 'ছবি', sort: 'date', desc: true, fields: [
-    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', list: true }, { key: 'slider', label: 'হোমের স্লাইডারে দেখান', type: 'check', list: true }] },
+    { key: 'title', label: 'শিরোনাম', list: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'image', label: 'ছবি', type: 'image', size: [440, 35_000], full: true, list: true }, { key: 'slider', label: 'হোমের স্লাইডারে দেখান', type: 'check', hint: 'সর্বশেষ ৫টি দেখাবে', list: true }] },
   { col: 'teachers', title: 'শিক্ষক ও কর্মচারী', one: 'ব্যক্তি', sort: 'order', fields: [
     { key: 'name', label: 'নাম', list: true }, { key: 'designation', label: 'পদবি', list: true }, { key: 'department', label: 'বিষয়', optional: true, list: true },
     { key: 'kind', label: 'ধরন', options: { teacher: 'শিক্ষক', staff: 'কর্মচারী', retired: 'অবসরপ্রাপ্ত শিক্ষক' }, list: true },
-    { key: 'phone', label: 'ফোন', optional: true, hint: 'লিখলে ওয়েবসাইটে সবাই দেখবে' }, { key: 'email', label: 'ইমেইল', optional: true }, order, { key: 'photo', label: 'ছবি', type: 'image' }] },
+    { key: 'phone', label: 'ফোন', optional: true, hint: 'লিখলে ওয়েবসাইটে সবাই দেখবে' }, { key: 'email', label: 'ইমেইল', optional: true }, order, { key: 'photo', label: 'ছবি', type: 'image', size: [280, 25_000] }] },
   { col: 'courses', title: 'কোর্স', one: 'কোর্স', sort: 'order', fields: [
     { key: 'name', label: 'নাম', list: true }, { key: 'seats', label: 'আসন সংখ্যা', type: 'number', hint: '০ দিলে দেখাবে না', list: true }, order, { key: 'description', label: 'বিবরণ', type: 'textarea' }] },
   { col: 'pages', title: 'পাতা', one: 'পাতা', sort: 'group', fields: [

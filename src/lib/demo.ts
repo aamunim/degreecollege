@@ -25,8 +25,10 @@ const patch = (d: Data, col: Col, id: string, change: object) => {
 
 export const demoStore: Store = {
   demo: true,
-  async list(col, studentUid) {
-    return load()[col].filter((r) => !studentUid || r.studentUid === studentUid) as never;
+  async list(col, { where, sort, limit } = {}) {
+    const rows = load()[col].filter((r) => !where || r[where[0]] === where[1]);
+    if (sort) rows.sort((a, b) => String(a[sort[0]]).localeCompare(String(b[sort[0]]), 'en', { numeric: true }) * (sort[1] === 'desc' ? -1 : 1));
+    return rows.slice(0, limit) as never;
   },
   async get(col, id) {
     return (load()[col].find((r) => r.id === id) ?? null) as never;
@@ -56,26 +58,12 @@ export const demoStore: Store = {
       patch(d, 'admissionStatus', id, { status });
     });
   },
-  async decidePayment(p, status) {
-    mutate((d) => {
-      patch(d, 'payments', p.id, { status });
-      if (status === 'approved') patch(d, 'fees', p.feeId, { paid: true });
-    });
-  },
   async addStudent(data, password) {
     if (load().logins.some((l) => l.id === data.roll)) throw new Error('auth/email-already-in-use');
     mutate((d) => {
       const id = uid();
       d.students.push({ ...data, id });
       d.logins.push({ id: data.roll, password, uid: id, role: 'student' });
-    });
-  },
-  async pay(fee, data) {
-    mutate((d) => {
-      d.payments.push({
-        ...data, id: uid(), feeId: fee.id, studentUid: fee.studentUid, amount: fee.amount,
-        status: 'pending', createdAt: new Date().toISOString(),
-      });
     });
   },
   async login(id, password) {

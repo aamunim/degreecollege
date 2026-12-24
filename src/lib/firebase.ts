@@ -4,7 +4,7 @@ import {
   initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth';
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, query, setDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, setDoc, where, writeBatch,
 } from 'firebase/firestore/lite';
 import { loginEmail, trackingCode } from './ids';
 import type { Store } from './store';
@@ -22,9 +22,13 @@ const db = getFirestore(app);
 
 export const firebaseStore: Store = {
   demo: false,
-  async list(col, studentUid) {
-    const ref = collection(db, col);
-    const snap = await getDocs(studentUid ? query(ref, where('studentUid', '==', studentUid)) : ref);
+  async list(col, filter = {}) {
+    const snap = await getDocs(query(
+      collection(db, col),
+      ...(filter.where ? [where(filter.where[0], '==', filter.where[1])] : []),
+      ...(filter.sort ? [orderBy(...filter.sort)] : []),
+      ...(filter.limit ? [limit(filter.limit)] : []),
+    ));
     return snap.docs.map((d) => ({ ...d.data(), id: d.id }) as never);
   },
   async get(col, id) {
@@ -53,12 +57,6 @@ export const firebaseStore: Store = {
     batch.set(doc(db, 'admissionStatus', id), { status });
     await batch.commit();
   },
-  async decidePayment(p, status) {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'payments', p.id), { status });
-    if (status === 'approved') batch.update(doc(db, 'fees', p.feeId), { paid: true });
-    await batch.commit();
-  },
   async addStudent(data, password) {
     // A second app instance keeps the admin signed in while the student account is created.
     const temp = initializeApp(config, `new-student-${Date.now()}`);
@@ -69,12 +67,6 @@ export const firebaseStore: Store = {
     } finally {
       await deleteApp(temp);
     }
-  },
-  async pay(fee, data) {
-    await addDoc(collection(db, 'payments'), {
-      ...data, feeId: fee.id, studentUid: fee.studentUid, amount: fee.amount,
-      status: 'pending', createdAt: new Date().toISOString(),
-    });
   },
   async login(id, password) {
     await signInWithEmailAndPassword(auth, loginEmail(id), password);

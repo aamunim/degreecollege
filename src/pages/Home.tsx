@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { byDate, byOrder, isNew, useList, useSettings } from '../lib/util';
+import { byDate, byOrder, isNew, useFullPhoto, useList, useSettings } from '../lib/util';
 import { DateBadge, Each, Icon, More, Section, type IconName } from '../ui';
 import { Campus } from './Campus';
 import { NewsCard, Person } from './Public';
@@ -25,7 +25,7 @@ const Go = ({ to, children }: { to: string; children: string }) =>
 
 function Slider() {
   const { name } = useSettings();
-  const slides = (useList('gallery').data ?? []).filter((p) => p.slider);
+  const slides = [...(useList('gallery', { where: ['slider', true] }).data ?? [])].sort(byDate).slice(0, 5);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const n = slides.length;
@@ -35,9 +35,10 @@ function Slider() {
     return () => clearInterval(t);
   }, [n, paused]);
   const slide = slides[((i % n) + n) % n];
+  const image = useFullPhoto(slide);
   return (
     <div className="slider" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      {slide ? <img key={slide.id} src={slide.image} alt={slide.title} /> : <Campus />}
+      {slide ? <img key={slide.id} src={image} alt={slide.title} /> : <Campus />}
       {n > 1 && <>
         <button className="prev" aria-label="আগের ছবি" onClick={() => setI(i - 1)}><Icon name="back" /></button>
         <button className="next" aria-label="পরের ছবি" onClick={() => setI(i + 1)}><Icon name="arrow" /></button>
@@ -49,11 +50,13 @@ function Slider() {
 
 export function Home() {
   const s = useSettings();
-  const notices = useList('notices');
+  const latest = useList('notices', { sort: ['date', 'desc'], limit: 10 });
+  const pinned = useList('notices', { where: ['pinned', true] });
+  const notices = { ...latest, data: latest.data && [...(pinned.data ?? []), ...latest.data.filter((n) => !n.pinned)] };
   const courses = useList('courses');
-  const teachers = useList('teachers');
-  const news = useList('news');
-  const gallery = useList('gallery');
+  const teachers = useList('teachers', { sort: ['order', 'asc'], limit: 12 });
+  const news = useList('news', { sort: ['date', 'desc'], limit: 3 });
+  const gallery = useList('gallery', { sort: ['date', 'desc'], limit: 8 });
   return (
     <>
       <Slider />

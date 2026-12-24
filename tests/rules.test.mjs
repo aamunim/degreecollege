@@ -36,11 +36,6 @@ const apply = (data, id = 'ABCDEFGHJK') => {
   b.set(doc(db, 'admissionStatus', id), { status: 'pending' });
   return b.commit();
 };
-const payment = {
-  feeId: 'f1', studentUid: 's1', method: 'bkash', trxId: 'T1', sender: '017', amount: 500,
-  status: 'pending', createdAt: '2026-01-01',
-};
-
 test('public content: anyone reads, only admin writes', async () => {
   await assertSucceeds(getDocs(collection(guest(), 'notices')));
   await assertFails(setDoc(doc(as('s1'), 'notices/n'), { title: 'x' }));
@@ -70,10 +65,6 @@ test('admission: rejects self-approval, bad phone, extra fields, overwrite', asy
   await apply(application);
   await assertFails(apply({ ...application, name: 'other' }));
 });
-test('payment: own fee, right amount, pending only', async () => {
-  const pay = (uid, data) => setDoc(doc(collection(as(uid), 'payments')), data);
-  await assertSucceeds(pay('s1', payment));
-  await assertFails(pay('s1', { ...payment, amount: 1 }));
-  await assertFails(pay('s1', { ...payment, status: 'approved' }));
-  await assertFails(pay('s2', { ...payment, studentUid: 's2' }));
+test('the site takes no payments', async () => {
+  await assertFails(setDoc(doc(as('s1'), 'payments/p'), { studentUid: 's1', amount: 500 }));
 });
