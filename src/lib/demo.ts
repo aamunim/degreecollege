@@ -3,21 +3,34 @@ import { trackingCode } from './ids';
 import type { Store } from './store';
 import type { Col, Session } from './types';
 
-// Demo backend: everything lives in this browser's localStorage. Not secure, never for real data.
+// Demo backend: everything lives in this browser's storage. Not secure, never for real data.
 type Row = { id: string; [k: string]: unknown };
 type Data = Record<Col, Row[]> & { logins: { id: string; password: string; uid: string; role: Session['role'] }[] };
 
+/** Some file viewers block localStorage; keep the demo working in memory there. */
+function openStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    localStorage.getItem('');
+    return localStorage;
+  } catch {
+    const memory = new Map<string, string>();
+    return { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v), removeItem: (k) => void memory.delete(k) };
+  }
+}
+const storage = openStorage();
+
 const KEY = 'college-demo-v1';
 const SESSION = 'college-demo-session';
-const load = (): Data => JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
+const load = (): Data => JSON.parse(storage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
 const mutate = (fn: (d: Data) => void) => {
   const d = load();
   fn(d);
-  localStorage.setItem(KEY, JSON.stringify(d));
+  storage.setItem(KEY, JSON.stringify(d));
 };
-const uid = () => crypto.randomUUID();
+// Not crypto.randomUUID: it is missing when the mockup is opened outside a secure context.
+const uid = trackingCode;
 const listeners = new Set<(s: Session | null) => void>();
-const session = (): Session | null => JSON.parse(localStorage.getItem(SESSION) ?? 'null');
+const session = (): Session | null => JSON.parse(storage.getItem(SESSION) ?? 'null');
 const announce = () => listeners.forEach((cb) => cb(session()));
 const patch = (d: Data, col: Col, id: string, change: object) => {
   d[col] = d[col].map((r) => (r.id === id ? { ...r, ...change } : r));
@@ -69,11 +82,11 @@ export const demoStore: Store = {
   async login(id, password) {
     const found = load().logins.find((l) => l.id === id.trim() && l.password === password);
     if (!found) throw new Error('bad login');
-    localStorage.setItem(SESSION, JSON.stringify({ uid: found.uid, role: found.role }));
+    storage.setItem(SESSION, JSON.stringify({ uid: found.uid, role: found.role }));
     announce();
   },
   async logout() {
-    localStorage.removeItem(SESSION);
+    storage.removeItem(SESSION);
     announce();
   },
   onSession(cb) {

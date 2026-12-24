@@ -26,7 +26,10 @@ export function Login() {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : 'লগইন করুন'}</button>
         <p className="muted">পাসওয়ার্ড ভুলে গেলে কলেজ অফিসে যোগাযোগ করুন।</p>
-        {store.demo && <p className="hint">ডেমো এডমিন: <b>admin</b> / <b>admin1234</b><br />ডেমো শিক্ষার্থী: <b>1001</b> / <b>demo1234</b></p>}
+        {store.demo && <div className="hint"><p>ডেমো দেখতে এক ক্লিকে লগইন করুন:</p><div className="actions">
+          <button type="button" className="btn plain" onClick={() => store.login('admin', 'admin1234')}>এডমিন হিসেবে</button>
+          <button type="button" className="btn plain" onClick={() => store.login('1001', 'demo1234')}>শিক্ষার্থী হিসেবে</button></div>
+          <small>এডমিন: admin / admin1234<br />শিক্ষার্থী: 1001 / demo1234</small></div>}
       </form>
     </PageFrame>
   );

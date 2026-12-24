@@ -51,7 +51,7 @@ export function Layout() {
 
   return (
     <>
-      <a className="skip" href="#main">মূল অংশে যান</a>
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>মূল অংশে যান</a>
       {store.demo && <p className="demo">ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।</p>}
       <header className="masthead">
         <Link to="/" className="wrap brand">
@@ -74,7 +74,7 @@ export function Layout() {
           </ul>
         </div>
       </nav>
-      <main id="main"><Outlet /></main>
+      <main id="main" tabIndex={-1}><Outlet /></main>
       <footer className="footer">
         <div className="wrap footer-grid">
           <div><Logo /><p>{s.name}</p></div>

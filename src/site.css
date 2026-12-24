@@ -134,3 +134,4 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 @media print { .nav, .footer, .demo, .btn { display: none !important; } }
 .board-grid > .panel { align-self: start; }
 .narrow .btn, .two-col .btn { justify-self: start; }
+main:focus { outline: none; }
