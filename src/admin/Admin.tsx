@@ -10,7 +10,7 @@ import { Crud } from './Crud';
 import { Dashboard } from './Dashboard';
 import { can, Empty, Face, Feedback, I, isOwner, Me, type GlyphName } from './kit';
 import { ActivityPage, Profile, Users } from './People';
-import { Settings } from './Settings';
+import { Designs, Settings } from './Settings';
 import { Gallery, Videos } from './Gallery';
 import { schemas } from './schema';
 import { Slides, Staff } from './Staff';
@@ -21,7 +21,7 @@ const TONES: Record<Area, string> = { website: 'blue', admissions: 'maroon', stu
 const crud = (col: Col): Section => { const s = schemas.find((x) => x.col === col)!; return { to: col, title: s.title, icon: s.icon, need: s.area, tone: TONES[s.area], View: () => <Crud key={col} schema={s} /> }; };
 const groups: [string, Section[]][] = [
   ['', [{ to: '', title: 'ড্যাশবোর্ড', icon: 'home', tone: 'blue', View: Dashboard }, { to: 'admissions', title: 'ভর্তির আবেদন', icon: 'inbox', need: 'admissions', tone: 'maroon', View: Admissions }]],
-  ['ওয়েবসাইট', [{ ...crud('slides'), View: Slides }, ...(['notices', 'news', 'events'] as const).map(crud), { to: 'gallery', title: 'ছবির গ্যালারি', icon: 'photo', need: 'website', tone: TONES.website, View: Gallery }, { ...crud('videos'), View: Videos }, { ...crud('teachers'), View: Staff }, ...(['courses', 'pages', 'routines', 'files'] as const).map(crud)]],
+  ['ওয়েবসাইট', [{ to: 'design', title: 'ওয়েবসাইট ডিজাইন', icon: 'site', need: 'owner', tone: TONES.website, View: Designs }, { ...crud('slides'), View: Slides }, ...(['notices', 'news', 'events'] as const).map(crud), { to: 'gallery', title: 'ছবির গ্যালারি', icon: 'photo', need: 'website', tone: TONES.website, View: Gallery }, { ...crud('videos'), View: Videos }, { ...crud('teachers'), View: Staff }, ...(['courses', 'pages', 'routines', 'files'] as const).map(crud)]],
   ['শিক্ষার্থী', (['students', 'results', 'attendance', 'fees'] as const).map(crud)],
   ['সেটিংস', [{ to: 'settings', title: 'কলেজের তথ্য', icon: 'gear', need: 'owner', tone: 'gold', View: Settings }, { to: 'users', title: 'ইউজার', icon: 'shield', need: 'owner', tone: 'gold', View: Users },
     { to: 'activity', title: 'কার্যক্রম', icon: 'log', tone: 'gold', View: ActivityPage }, { to: 'profile', title: 'আমার প্রোফাইল', icon: 'person', tone: 'gold', View: Profile }]],

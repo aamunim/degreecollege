@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { setTrial } from '../lib/design';
 import { store } from '../lib/store';
 import type { Design } from '../lib/types';
@@ -8,27 +8,32 @@ import { explain, Form, type Row } from './Form';
 import { ask, download, Failed, I, log, Skeleton, toast, useMe } from './kit';
 import { schemas, settingsTabs } from './schema';
 
-export function Settings() {
+function useSite() {
   const me = useMe();
   const q = useDoc('settings', 'site');
   const s = useSettings();
-  const [params, setParams] = useSearchParams();
-  const at = params.get('tab') ?? '';
-  const extra = ['design', 'backup'].includes(at);
-  const tab = settingsTabs.find((t) => t.id === at) ?? settingsTabs[0];
   // The first save also stores the defaults, so the site stops counting as empty with half its details missing.
   const save = async (d: object, what: string) => {
     const { id: _, ...rest } = s;
     await store.save('settings', { ...(q.data ? {} : rest), ...d } as never, 'site');
-    refresh('settings'); log(me, 'edit', `কলেজের তথ্য: ${what}`);
+    refresh('settings'); log(me, 'edit', what);
   };
-  const button = (id: string, label: string, icon: Parameters<typeof I>[0]['n']) => <button key={id} aria-pressed={(extra ? at : tab.id) === id} onClick={() => setParams({ tab: id }, { replace: true })}><I n={icon} size={18} /> {label}</button>;
+  return { q, s, save };
+}
+
+export function Settings() {
+  const { q, s, save } = useSite();
+  const [params, setParams] = useSearchParams();
+  const at = params.get('tab') ?? '';
+  const tab = settingsTabs.find((t) => t.id === at) ?? settingsTabs[0];
+  const button = (id: string, label: string, icon: Parameters<typeof I>[0]['n']) => <button key={id} aria-pressed={(at === 'backup' ? at : tab.id) === id} onClick={() => setParams({ tab: id }, { replace: true })}><I n={icon} size={18} /> {label}</button>;
+  if (at === 'design') return <Navigate to="/admin/design" replace />; // where it used to be
   if (q.error) return <Failed retry={q.reload} />;
   if (q.data === undefined) return <Skeleton />;
   return <>
-    <div className="tabs">{button('design', 'ডিজাইন', 'site')}{settingsTabs.map((t) => button(t.id, t.label, t.icon))}{button('backup', 'ব্যাকআপ', 'download')}</div>
-    {at === 'design' ? <Designs now={s.design ?? 'classic'} choose={(design) => save({ design }, 'ডিজাইন')} /> : at === 'backup' ? <Backup /> : <section className="box" key={tab.id}>{tab.note && <p className="muted note">{tab.note}</p>}
-      <Form fields={tab.fields} row={s as unknown as Row} save={async (d) => { await save(d, tab.label); toast('সংরক্ষণ হয়েছে।'); }} /></section>}
+    <div className="tabs">{settingsTabs.map((t) => button(t.id, t.label, t.icon))}{button('backup', 'ব্যাকআপ', 'download')}</div>
+    {at === 'backup' ? <Backup /> : <section className="box" key={tab.id}>{tab.note && <p className="muted note">{tab.note}</p>}
+      <Form fields={tab.fields} row={s as unknown as Row} save={async (d) => { await save(d, `কলেজের তথ্য: ${tab.label}`); toast('সংরক্ষণ হয়েছে।'); }} /></section>}
   </>;
 }
 
@@ -37,15 +42,19 @@ const DESIGNS: { id: Design; name: string; text: string }[] = [
   { id: 'arch', name: 'খিলান', text: 'নতুন ডিজাইন। কোর্সের দরজা, নোটিশের ট্যাব, ছবি-ভিডিওর কোলাজ আর মোবাইলে নিচের মেনু।' },
 ];
 /** Which look visitors get. Both read the same content, so switching back and forth loses nothing. */
-function Designs({ now, choose }: { now: Design; choose: (d: Design) => Promise<void> }) {
+export function Designs() {
+  const { q, s, save } = useSite();
+  const now = s.design ?? 'classic';
   const go = useNavigate();
   const [busy, setBusy] = useState(false);
   useEffect(() => setTrial(null), []);
   const pick = async (d: (typeof DESIGNS)[number]) => {
     setBusy(true);
-    try { await choose(d.id); toast(`"${d.name}" ডিজাইন চালু হয়েছে।`); } catch (err) { toast(explain(err), false); }
+    try { await save({ design: d.id }, `ওয়েবসাইট ডিজাইন: ${d.name}`); toast(`"${d.name}" ডিজাইন চালু হয়েছে।`); } catch (err) { toast(explain(err), false); }
     setBusy(false);
   };
+  if (q.error) return <Failed retry={q.reload} />;
+  if (q.data === undefined) return <Skeleton />;
   return <section className="box"><p className="muted note">যেটি চালু করবেন, সবাই ওয়েবসাইটে সেটিই দেখবেন। নোটিশ, ছবি বা অন্য কোনো তথ্য বদলাবে না, আর যেকোনো সময় আগেরটিতে ফেরা যাবে।</p>
     <div className="designs">{DESIGNS.map((d) => <article key={d.id} className={now === d.id ? 'on' : ''}><Sketch id={d.id} />
       <h2>{d.name}{now === d.id && <span className="tag approved">এখন চলছে</span>}</h2><p className="muted">{d.text}</p>
