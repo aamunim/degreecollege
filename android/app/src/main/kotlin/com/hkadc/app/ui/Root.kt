@@ -88,6 +88,7 @@ fun Root(app: App, start: String = "home") {
         ui.photos?.let { (list, first) -> PhotoViewer(list, first) { ui.photos = null } }
         ui.paper?.let { PaperViewer(it) { ui.paper = null } }
         if (signedIn) Guard(ui)
+        Opening(app)
         if (ui.busy) { BackHandler {}; Box(Modifier.fillMaxSize().background(Color(0x99050B14)).pointerInput(Unit) { detectTapGestures {} }, Alignment.Center) { Surface(shape = MaterialTheme.shapes.large) { Row(Modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp); Text(app.desk.step) } } } }
         if (!ui.locked) ui.question?.let { q -> AlertDialog({ ui.question = null }, { TextButton({ ui.question = null; q.act() }) { Text(q.yes, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ ui.question = null }) { Text(t("না, থাক", "No")) } }, title = { Text(q.title, style = MaterialTheme.typography.titleLarge) }, text = { Text(q.text) }) }
         if (ui.message.isNotEmpty() && !ui.locked) AlertDialog({ ui.message = "" }, { TextButton({ ui.message = "" }) { Text(t("ঠিক আছে", "OK")) } }, text = { Text(ui.message, style = MaterialTheme.typography.bodyLarge) })

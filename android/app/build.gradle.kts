@@ -10,8 +10,8 @@ android {
         applicationId = "com.hkadc.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 11
-        versionName = "1.0.1"
+        versionCode = 12
+        versionName = "1.0.2"
         // Another site (-Psite=http://10.0.2.2:4190) is for trying the app on an emulator.
         manifestPlaceholders["plain"] = providers.gradleProperty("site").getOrElse("").startsWith("http://")
         // Public web config, the same as on the website: access is controlled by firestore.rules.

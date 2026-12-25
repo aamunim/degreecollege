@@ -19,7 +19,7 @@ const latin = (v = '') => String(v).replace(/[০-৯]/g, (d) => '০১২৩�
 function college(site, s) {
   const links = [s.facebook, s.youtube].filter((u) => /^https?:\/\//.test(u ?? ''));
   const year = /^\d{4}$/.exec(latin(s.established));
-  return { '@type': 'CollegeOrUniversity', '@id': `${site}/#college`, name: s.name || NAME, alternateName: real(s.nameEn), url: `${site}/`, logo: `${site}/favicon.svg`, image: `${site}/share.png`,
+  return { '@type': 'CollegeOrUniversity', '@id': `${site}/#college`, name: s.name || NAME, alternateName: real(s.nameEn), url: `${site}/`, logo: `${site}/logo.svg`, image: `${site}/share.png`,
     telephone: real(latin(s.phone)), email: real(s.email), address: real(s.address) && { '@type': 'PostalAddress', streetAddress: s.address, addressCountry: 'BD' }, foundingDate: year?.[0], sameAs: links.length ? links : undefined };
 }
 /** What to say about the address, null when nothing is there. */

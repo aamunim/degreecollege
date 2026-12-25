@@ -64,10 +64,10 @@ private fun Campus(modifier: Modifier, flag: Boolean = true) { val dark = night
     }
 }
 @Composable
-private fun Mark(size: Dp) = Image(painterResource(R.drawable.logo), null, Modifier.size(size))
+private fun Mark(size: Dp) = Seal(size)
 @Composable
 private fun Door(width: Dp, color: Color = Color.White) = Box(Modifier.size(width, width * 1.14f).clip(Doorway).background(color), Alignment.Center) { Mark(width * .64f) }
-private val college get() = t("হাজী কেরামত আলী\nডিগ্রী কলেজ", "Haji Keramat Ali Degree College")
+private val college get() = t("হাজী কেরামত আলী\nডিগ্রী কলেজ", "Hazi Keramat Ali Degree College")
 @Composable
 private fun height(share: Float, most: Int) = (LocalConfiguration.current.screenHeightDp * share).coerceIn(130f, most.toFloat()).dp
 
@@ -246,7 +246,7 @@ fun Guard(ui: Ui) {
     val ask = { ui.app.prover.ask(activity) { if (it) app.unlocked = true } }
     // A phone whose lock was taken away can no longer prove anyone; the password can.
     val able = remember { ui.app.prover.able(activity) }
-    LaunchedEffect(Unit) { if (able) ask() }
+    LaunchedEffect(app.opened) { if (able && app.opened) ask() }
     androidx.activity.compose.BackHandler { activity.moveTaskToBack(true) }
     Surface(Modifier.fillMaxSize(), color = tones.band, contentColor = tones.onBand) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(28.dp, 90.dp, 28.dp, 40.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
         Door(96.dp); Text("My HKADC", style = MaterialTheme.typography.headlineMedium); Text(if (able) t("অ্যাপটি লক করা আছে", "The app is locked") else t("ফোনের লক আর নেই। আবার লগইন করুন।", "The phone has no lock any more. Sign in again."), textAlign = TextAlign.Center); Gap(12.dp)

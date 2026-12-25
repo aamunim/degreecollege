@@ -24,7 +24,7 @@ export const loadSettings = async (): Promise<Settings> => ({ ...defaultSettings
 export async function drawLetter(n: Notice, s: Settings, approval?: Private, scale = 1) {
   // While choosing, padPaper holds the picture itself; once saved, its id.
   const paper = s.padStyle === 'own' && s.padPaper ? (s.padPaper.startsWith('data:') ? s.padPaper : (await store.get('photos', s.padPaper))?.image) : '';
-  const [logo, sheet, signature, seal] = await Promise.all([s.logo || '/favicon.svg', paper, approval?.signature, approval?.seal].map((src) => (src ? picture(src) : undefined)));
+  const [logo, sheet, signature, seal] = await Promise.all([s.logo || '/logo.svg', paper, approval?.signature, approval?.seal].map((src) => (src ? picture(src) : undefined)));
   await padFonts();
   return drawPad(
     { title: n.title, body: onPaper(n.body), date: n.date, memo: n.memo, urgent: n.urgent, link: `${siteUrl()}/notices/${n.id}` },

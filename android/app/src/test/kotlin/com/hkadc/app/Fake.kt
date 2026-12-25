@@ -70,7 +70,7 @@ class Fake : Dispatcher() {
         (androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
         app.getSharedPreferences("login", 0).edit().clear().commit()
         app.cloud = Cloud(app.getSharedPreferences("login", 0), OkHttpClient(), "k", "p", "$base/id", "$base/token", "$base/db"); app.desk = Desk(app.cloud, base)
-        Prefs.chooseLang("bn"); Prefs.chooseTheme("light"); Prefs.chooseScale(1f); Prefs.chooseDesign("1"); Prefs.guard(false); app.unlocked = false; app.leftAt = 0; sample(); return app
+        Prefs.chooseLang("bn"); Prefs.chooseTheme("light"); Prefs.chooseScale(1f); Prefs.chooseDesign("1"); Prefs.guard(false); app.unlocked = false; app.opened = true; app.leftAt = 0; sample(); return app
     }
     private fun sample() {
         put("admins/boss", "name" to "মোঃ করিম", "email" to "a@b.c"); put("settings/site", "name" to "হাজী কেরামত আলী ডিগ্রী কলেজ", "address" to "গলাচিপা, পটুয়াখালী", "established" to "1998", "padStyle" to "arch"); put("counters/2026", "last" to 41)

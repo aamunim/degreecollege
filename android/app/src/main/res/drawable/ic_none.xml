@@ -1,0 +1,2 @@
+<!-- The phone's own opening screen stays plain; Opening.kt draws the moving seal right after it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><size android:width="108dp" android:height="108dp" /><solid android:color="@android:color/transparent" /></shape>

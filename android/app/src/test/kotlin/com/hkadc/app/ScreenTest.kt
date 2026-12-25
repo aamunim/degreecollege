@@ -74,6 +74,12 @@ class ScreenTest {
         answer = false; app.unlocked = false; see("অ্যাপটি লক করা আছে"); shot("lock"); tap("খুলুন"); see("লক করা আছে"); answer = true; tap("খুলুন"); gone("লক করা আছে"); assertTrue(asked >= 4)
         app.unlocked = false; answer = false; see("লক করা আছে"); tap("পাসওয়ার্ড দিয়ে ঢুকুন"); see("লগইন করুন"); assertNull(app.cloud.me); assertFalse(Prefs.guarded)
     }
+    @Test fun opening() {
+        app.opened = false; wait { app.cloud.login("a@b.c", "right") }; rule.mainClock.autoAdvance = false; rule.setContent { Root(app) }; var at = 0L
+        for (ms in listOf(300L, 700, 1000, 1300, 1600, 2200)) { rule.mainClock.advanceTimeBy(ms - at); at = ms; rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/shots/opening-$ms.png") }
+        assertFalse(app.opened); rule.mainClock.advanceTimeBy(1200); assertTrue(app.opened); rule.mainClock.autoAdvance = true; gone("My HKADC"); see("শুভ সকাল")
+    }
+    @Test fun openingSkipped() { app.opened = false; rule.mainClock.autoAdvance = false; rule.setContent { Root(app) }; rule.mainClock.advanceTimeBy(300); rule.onNode(isRoot()).performTouchInput { click() }; rule.mainClock.advanceTimeBy(600); assertTrue(app.opened); rule.mainClock.autoAdvance = true; gone("My HKADC"); see("লগইন করুন") }
     @Test fun update() { fake.release = """{"version":${BuildConfig.VERSION_CODE + 1},"name":"9.9","notes":"","url":"${app.desk.site}/app/x.apk"}"""; show(); see("নতুন সংস্করণ ৯.৯"); fake.release = """{"version":${BuildConfig.VERSION_CODE},"name":"9.9","url":"${app.desk.site}/x"}"""; wait { app.desk.lookForUpdate(BuildConfig.VERSION_CODE) }; gone("নতুন সংস্করণ"); fake.release = """{"version":999,"url":"https://evil.example/x.apk"}"""; wait { app.desk.lookForUpdate(1) }; assertNull(app.desk.update) }
     @Test fun english() { Prefs.chooseLang("en"); show(); see("Letterhead"); shot("home-en"); tap("Notices"); see("New notice"); tap("New notice"); see("Publish"); shot("edit-en") }
     @Test fun dark() { Prefs.chooseTheme("dark"); show("list/notices"); see("শীতকালীন"); shot("notices-dark") }

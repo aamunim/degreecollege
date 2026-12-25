@@ -53,7 +53,7 @@ export const Views = ({ n = 0 }: { n?: number }) => (
   <span className="views" title={`${num(n)} ${t('বার দেখা হয়েছে')}`}><Icon name="eye" size={18} /><span aria-hidden="true">{num(n)}</span><span className="sr">{num(n)}{' '}{t('বার দেখা হয়েছে')}</span></span>
 );
 export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{tr(STATUS[status])}</span>;
-export const Logo = () => <img className="logo" src={useSettings().logo || '/favicon.svg'} alt="" width={76} height={76} />;
+export const Logo = () => <img className="logo" src={useSettings().logo || '/logo.svg'} alt="" width={76} height={76} />;
 /** The college veranda: a row of arches used as an edge. */
 export const Arcade = () => (
   <svg className="arcade" height="34" width="100%" aria-hidden="true"><defs><pattern id="arcade" width="44" height="34" patternUnits="userSpaceOnUse"><path fillRule="evenodd" d="M0 0h44v34H0zM5 34V22a17 17 0 0134 0v12z" /></pattern></defs><rect width="100%" height="34" fill="url(#arcade)" /></svg>

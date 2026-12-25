@@ -96,7 +96,19 @@ export const useItem = <C extends 'notices' | 'news' | 'pages'>(col: C, key: str
     return own ?? named[0] ?? null;
   });
 export const useSeo = () => { const q = useDoc('settings', 'seo'); return { ...q, look: (q.data ?? {}) as unknown as SeoLook }; };
-export const useSettings = () => ({ ...defaultSettings, ...useDoc('settings', 'site').data });
+// What the college had set last time, so that a reload does not show the samples while the real ones load.
+const SITE = 'college-site';
+let lastSite: Partial<Collections['settings']> | null | undefined;
+try { lastSite = JSON.parse(localStorage.getItem(SITE) ?? 'null'); } catch { /* storage blocked */ }
+export function useSettings(): Collections['settings'] {
+  const { data } = useDoc('settings', 'site');
+  useEffect(() => {
+    if (!data || data === lastSite) return;
+    lastSite = data;
+    try { localStorage.setItem(SITE, JSON.stringify(data)); } catch { /* loaded anew next time */ }
+  }, [data]);
+  return { ...defaultSettings, ...(data === undefined ? lastSite : data) };
+}
 
 export function useSession() {
   const [session, setSession] = useState<Session | null | undefined>();

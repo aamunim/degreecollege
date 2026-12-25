@@ -36,6 +36,8 @@ class App : Application(), SingletonImageLoader.Factory {
     /** Proven since the app was last away for long. Lost with the app itself, so a fresh start asks again. */
     var unlocked by mutableStateOf(false)
     var leftAt = 0L
+    /** The opening screen has been shown since the app started. */
+    var opened by mutableStateOf(false)
     val media by lazy { Media(this) }
 
     override fun onCreate() {
