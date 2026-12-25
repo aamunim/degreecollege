@@ -87,7 +87,7 @@ const ui = {
   'ফলাফল': 'Results', 'এখনো কোনো ফলাফল প্রকাশ হয়নি।': 'No results published yet.', 'জিপিএ': 'GPA', 'নম্বর': 'Marks', 'গ্রেড': 'Grade', 'উপস্থিতি': 'Attendance',
   'উপস্থিতির তথ্য নেই।': 'No attendance records.', 'মাস': 'Month', 'উপস্থিত': 'Present', 'মোট ক্লাস': 'Classes', 'হার': 'Rate',
   'স্থাপিত': 'Established', 'বার দেখা হয়েছে': 'views', 'ছবি': 'Photo', 'লেখা ছোট করুন': 'Smaller text', 'লেখা বড় করুন': 'Larger text', 'ডার্ক মোড': 'Dark mode',
-  'কল করুন': 'Call us', 'WhatsApp-এ লিখুন': 'Message us on WhatsApp', 'এডমিন প্যানেল থেকে আসল নম্বর বসালে বাটনটি চালু হবে।': 'This button starts working once a real number is set in the admin panel.',
+  'কল করুন': 'Call us', 'সংযুক্ত ফাইল দেখুন': 'Open the attached file', 'জরুরি': 'Urgent', 'ম্যাপে দেখুন': 'View on map', 'WhatsApp-এ লিখুন': 'Message us on WhatsApp', 'এডমিন প্যানেল থেকে আসল নম্বর বসালে বাটনটি চালু হবে।': 'This button starts working once a real number is set in the admin panel.',
 } as const;
 
 /** Words that arrive as data: categories, designations, days, subjects and fixed lists. */

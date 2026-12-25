@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { t, tr } from './lib/i18n';
-import { num, dateParts, STATUS } from './lib/util';
+import { num, dateParts, STATUS, useSettings } from './lib/util';
 import type { Status } from './lib/types';
 
 const PATHS = {
@@ -15,9 +15,10 @@ const PATHS = {
   folder: 'M3 6h7l2 2h9v11H3z', form: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
 };
 export type IconName = keyof typeof PATHS;
-export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
+export const Icon = ({ name, size }: { name: IconName; size?: number }) => <Glyph d={PATHS[name]} size={size} />;
+export const Glyph = ({ d, size = 20 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={PATHS[name]} />
+    <path d={d} />
   </svg>
 );
 
@@ -42,7 +43,7 @@ export const Views = ({ n = 0 }: { n?: number }) => (
   <span className="views" title={`${num(n)} ${t('বার দেখা হয়েছে')}`}><Icon name="eye" size={18} /><span aria-hidden="true">{num(n)}</span><span className="sr">{num(n)}{' '}{t('বার দেখা হয়েছে')}</span></span>
 );
 export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{tr(STATUS[status])}</span>;
-export const Logo = () => <img className="logo" src="/favicon.svg" alt="" width={76} height={76} />;
+export const Logo = () => <img className="logo" src={useSettings().logo || '/favicon.svg'} alt="" width={76} height={76} />;
 /** The college veranda: a row of arches used as an edge. */
 export const Arcade = () => (
   <svg className="arcade" height="34" width="100%" aria-hidden="true"><defs><pattern id="arcade" width="44" height="34" patternUnits="userSpaceOnUse"><path fillRule="evenodd" d="M0 0h44v34H0zM5 34V22a17 17 0 0134 0v12z" /></pattern></defs><rect width="100%" height="34" fill="url(#arcade)" /></svg>

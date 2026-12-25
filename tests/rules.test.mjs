@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let env;
 before(async () => {
@@ -16,6 +16,8 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore();
     await setDoc(doc(db, 'admins/boss'), { name: 'x' });
+    await setDoc(doc(db, 'admins/web'), { name: 'w', role: 'editor', areas: ['website'] });
+    await setDoc(doc(db, 'admins/off'), { name: 'o', role: 'owner', active: false });
     await setDoc(doc(db, 'fees/f1'), { studentUid: 's1', amount: 500, paid: false });
     await setDoc(doc(db, 'results/r1'), { studentUid: 's1' });
     await setDoc(doc(db, 'students/s1'), { name: 'x' });
@@ -53,6 +55,50 @@ test('visitors can only add one view to a notice', async () => {
 });
 test('nobody can make themselves admin', async () => {
   await assertFails(setDoc(doc(as('s1'), 'admins/s1'), { a: 1 }));
+});
+test('assistants work only in their own area', async () => {
+  const db = as('web');
+  await assertSucceeds(setDoc(doc(db, 'notices/n'), { title: 'x' }));
+  await assertFails(setDoc(doc(db, 'settings/site'), { name: 'x' }));
+  await assertFails(getDocs(collection(db, 'students')));
+  await assertFails(getDocs(collection(db, 'admissions')));
+  await assertFails(updateDoc(doc(db, 'fees/f1'), { paid: true }));
+  await assertSucceeds(setDoc(doc(as('boss'), 'settings/site'), { name: 'x' }));
+  await assertSucceeds(updateDoc(doc(as('boss'), 'fees/f1'), { paid: true }));
+});
+test('a suspended admin can do nothing', async () => {
+  await assertFails(setDoc(doc(as('off'), 'notices/n'), { title: 'x' }));
+  await assertFails(getDocs(collection(as('off'), 'admins')));
+});
+test('only owners manage admins, and never their own access', async () => {
+  const added = { name: 'n', email: 'a@b.c', role: 'editor', areas: ['students'], active: true };
+  await assertSucceeds(setDoc(doc(as('boss'), 'admins/new'), added));
+  await assertFails(setDoc(doc(as('web'), 'admins/new2'), added));
+  await assertSucceeds(getDocs(collection(as('boss'), 'admins')));
+  await assertFails(getDocs(collection(as('web'), 'admins')));
+  await assertSucceeds(updateDoc(doc(as('boss'), 'admins/web'), { active: false }));
+  await assertFails(updateDoc(doc(as('boss'), 'admins/boss'), { role: 'editor' }));
+  await assertFails(deleteDoc(doc(as('boss'), 'admins/boss')));
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'admins/new')));
+});
+test('an admin edits only their own profile fields', async () => {
+  await assertSucceeds(updateDoc(doc(as('web'), 'admins/web'), { name: 'z', photo: '' }));
+  await assertFails(updateDoc(doc(as('web'), 'admins/web'), { role: 'owner' }));
+  await assertFails(updateDoc(doc(as('web'), 'admins/web'), { areas: ['students'] }));
+  await assertFails(updateDoc(doc(as('web'), 'admins/boss'), { name: 'z' }));
+});
+test('activity is written in your own name and never changed', async () => {
+  const entry = { uid: 'web', name: 'w', action: 'add', text: 't', at: '2026' };
+  await assertSucceeds(setDoc(doc(as('web'), 'activity/a'), entry));
+  await assertFails(setDoc(doc(as('web'), 'activity/b'), { ...entry, uid: 'boss' }));
+  await assertFails(updateDoc(doc(as('boss'), 'activity/a'), { text: 'y' }));
+  await assertFails(getDocs(collection(as('s1'), 'activity')));
+});
+test('a large batch passes the rules', async () => {
+  const db = as('boss');
+  const b = writeBatch(db);
+  for (let i = 0; i < 400; i++) b.set(doc(db, `fees/b${i}`), { studentUid: 's1', amount: 1 });
+  await assertSucceeds(b.commit());
 });
 test('students see only their own records and cannot change them', async () => {
   const mine = (uid) => getDocs(query(collection(as(uid), 'results'), where('studentUid', '==', 's1')));
