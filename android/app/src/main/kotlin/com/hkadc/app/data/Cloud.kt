@@ -86,6 +86,11 @@ class Cloud(
     /** Only the documents that have this field, the largest first; [alone] leaves the other fields behind. */
     suspend fun having(col: String, field: String, alone: Boolean = false) = query("""{"from":[{"collectionId":"$col"}],"orderBy":[{"field":{"fieldPath":"$field"},"direction":"DESCENDING"}]${if (alone) ""","select":{"fields":[{"fieldPath":"$field"}]}""" else ""}}""")
 
+    /** The newest few by this field. */
+    suspend fun latest(col: String, field: String, many: Int) = query("""{"from":[{"collectionId":"$col"}],"orderBy":[{"field":{"fieldPath":"$field"},"direction":"DESCENDING"}],"limit":$many}""")
+    /** How many there are, without fetching them. */
+    suspend fun count(col: String): Int = JSONArray(call("$database/v1/$root:runAggregationQuery", JSONObject("""{"structuredAggregationQuery":{"structuredQuery":{"from":[{"collectionId":"$col"}]},"aggregations":[{"alias":"n","count":{}}]}}"""), auth())).getJSONObject(0).getJSONObject("result").getJSONObject("aggregateFields").getJSONObject("n").getInt("integerValue")
+
     /** Sets these fields and keeps the others. */
     fun put(col: String, id: String, data: JSONObject): JSONObject = JSONObject().put("update", JSONObject().put("name", "$root/$col/$id").put("fields", wireFields(data))).put("updateMask", JSONObject().put("fieldPaths", JSONArray(data.keys().asSequence().toList())))
     fun drop(col: String, id: String): JSONObject = JSONObject().put("delete", "$root/$col/$id")

@@ -114,7 +114,7 @@ class DataTest {
             d.load(k.col); val saved = d.save(f); assertFalse(saved.noMemo); val again = c.get(k.col, saved.doc.id)!!; assertEquals(k.col, "ক", again.s("title")); d.save(Form(k, again).apply { texts["title"] = "নতুন" }); assertEquals("নতুন", c.get(k.col, again.id)!!.s("title"))
             if (k == NOTICES) assertTrue(again.s("memo").endsWith("/০০১")); if (k == ALBUMS) { val p = d.addPhoto(again.id, small, full, 1); d.count(again.id, listOf(p)); assertEquals(1, d.photosOf(again.id).size) }; assertEquals(1, c.where(k.col, "fbDue", true).size)
             d.remove(k, c.get(k.col, again.id)!!); assertNull(c.get(k.col, again.id)) }
-        assertEquals(2L, c.nextNumber("2026")); assertEquals("nothing left behind", 0, c.list("photos").size + c.list("gallery").size); assertEquals(1, c.where("activity", "text", "অ্যালবাম: ক").count { it.s("action") == "add" })
+        assertEquals(2L, c.nextNumber("2026")); assertEquals(0, c.count("photos")); assertEquals(3, c.latest("activity", "at", 3).size); d.glance(); assertEquals(5, d.counts.size); assertEquals("nothing left behind", 0, c.list("photos").size + c.list("gallery").size); assertEquals(1, c.where("activity", "text", "অ্যালবাম: ক").count { it.s("action") == "add" })
         assertTrue("owners only", runCatching { c.commit(listOf(c.put("settings", "site", JSONObject().put("name", "x")))) }.isFailure); assertEquals(0, d.known().size); assertNotEquals("", nobody)
     }
 }

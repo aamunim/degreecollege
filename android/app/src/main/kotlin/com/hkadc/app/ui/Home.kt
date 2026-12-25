@@ -35,58 +35,11 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-private val ICONS get() = mapOf("notices" to Icons.Rounded.Campaign, "slides" to Icons.Rounded.ViewCarousel, "albums" to Icons.Rounded.PhotoLibrary, "videos" to Icons.Rounded.PlayCircle, "news" to Icons.Rounded.Newspaper)
+val ICONS get() = mapOf("notices" to Icons.Rounded.Campaign, "slides" to Icons.Rounded.ViewCarousel, "albums" to Icons.Rounded.PhotoLibrary, "videos" to Icons.Rounded.PlayCircle, "news" to Icons.Rounded.Newspaper)
 
-@Composable
-fun Login(ui: Ui) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-    var who by rememberSaveable { mutableStateOf("") }; var password by remember { mutableStateOf("") }; var seen by remember { mutableStateOf(false) }; var wrong by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope()
-    fun send() {
-        if (who.isBlank() || password.isEmpty()) { wrong = t("ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password."); return }
-        if (busy) return; busy = true; wrong = ""
-        scope.launch { try { ui.cloud.login(who, password) } catch (e: IOException) { wrong = explain(e) } finally { busy = false } }
-    }
-    Column(Modifier.fillMaxWidth().background(tones.band).statusBarsPadding().padding(20.dp, 28.dp, 20.dp, 22.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-        Box(Modifier.size(84.dp, 98.dp).clip(Doorway).background(Color.White), Alignment.Center) { Image(androidx.compose.ui.res.painterResource(R.drawable.logo), null, Modifier.size(62.dp)) }
-        Text(t("হাজী কেরামত আলী ডিগ্রী কলেজ", "Haji Keramat Ali Degree College"), color = tones.onBand, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Text(t("এডমিন অ্যাপ", "Admin app"), color = tones.gold, style = MaterialTheme.typography.titleSmall)
-    }
-    Arcade()
-    Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(who, { who = it }, Modifier.fillMaxWidth(), label = { Text(t("ইমেইল", "Email")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(t("পাসওয়ার্ড", "Password")) }, singleLine = true, visualTransformation = if (seen) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { send() },
-            trailingIcon = { IconButton({ seen = !seen }) { Icon(if (seen) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (seen) t("পাসওয়ার্ড লুকান", "Hide password") else t("পাসওয়ার্ড দেখুন", "Show password")) } })
-        if (wrong.isNotEmpty()) Text(wrong, color = MaterialTheme.colorScheme.error)
-        Button({ send() }, Modifier.fillMaxWidth().height(52.dp), !busy) { if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(t("লগইন করুন", "Sign in")) }
-        Text(t("ওয়েবসাইটের এডমিন প্যানেলের ইমেইল ও পাসওয়ার্ড এখানেও চলবে।", "Use the same email and password as the website's admin panel."), color = tones.soft, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            TextButton({ if (!who.contains("@")) wrong = t("আগে ইমেইল লিখুন।", "Enter your email first.") else scope.launch { try { ui.cloud.forgot(who); ui.message = t("পাসওয়ার্ড বদলানোর লিংক ইমেইলে পাঠানো হয়েছে।", "A link to change the password was sent to your email.") } catch (e: IOException) { wrong = explain(e) } } }) { Text(t("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")) }
-            TextButton({ Prefs.chooseLang(if (english) "bn" else "en") }) { Text(if (english) "বাংলা" else "English") }
-        }
-    }
-}
-
-@Composable
-fun Home(ui: Ui) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
-    Row(Modifier.fillMaxWidth().background(tones.band).statusBarsPadding().padding(20.dp, 14.dp, 6.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp, 60.dp).clip(Doorway).background(Color.White), Alignment.Center) { Image(androidx.compose.ui.res.painterResource(R.drawable.logo), null, Modifier.size(38.dp)) }
-        Column(Modifier.weight(1f)) { Text(t("হাজী কেরামত আলী ডিগ্রী কলেজ", "Haji Keramat Ali Degree College"), color = tones.onBand, style = MaterialTheme.typography.titleLarge, maxLines = 2); Text(ui.cloud.me?.s("name").orEmpty().ifEmpty { t("এডমিন", "Admin") }, color = tones.gold, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
-        IconButton({ ui.go("settings") }) { Icon(Icons.Rounded.Settings, t("সেটিংস", "Settings"), tint = tones.onBand) }
-    }
-    Arcade()
-    Column(Modifier.widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 28.dp), Arrangement.spacedBy(12.dp)) {
-        val tiles = listOf(NOTICES, SLIDES, ALBUMS, VIDEOS, NEWS).map { k -> Triple(ICONS[k.col]!!, k.title) { ui.go("list/${k.col}") } } + Triple(Icons.Rounded.Description, t("কলেজ প্যাড", "Letterhead")) { ui.go("pad") }
-        tiles.chunked(2).forEach { pair -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) { pair.forEach { (icon, title, act) ->
-            Surface(act, Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.heightIn(min = 128.dp).padding(16.dp), Arrangement.SpaceBetween) {
-                Box(Modifier.size(50.dp, 56.dp).clip(Doorway).background(tones.tile), Alignment.Center) { Icon(icon, null, Modifier.size(28.dp), MaterialTheme.colorScheme.primary) }
-                Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-            } }
-        } } }
-        PageCard(ui)
-    }
-}
 /** How things stand with the Facebook page. */
 @Composable
-private fun PageCard(ui: Ui) { val state = ui.desk.page; val due = ui.desk.due.size
+fun PageCard(ui: Ui) { val state = ui.desk.page; val due = ui.desk.due.size
     Card(onClick = { ui.go("facebook") }) { Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Facebook, null, Modifier.size(30.dp), if (state.state == "on") Color(0xFF1877F2) else tones.soft); Gap(14.dp)
         Column(Modifier.weight(1f)) { Text(t("ফেসবুক পেজ", "Facebook page"), style = MaterialTheme.typography.titleSmall); Text(pageWords(state), color = tones.soft, style = MaterialTheme.typography.bodySmall); if (due > 0) Text(t("${num(due)}টি এখনো পেজে যায়নি", "$due not sent to the page yet"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -95,24 +48,6 @@ private fun PageCard(ui: Ui) { val state = ui.desk.page; val due = ui.desk.due.s
 }
 @Composable
 fun pageWords(p: PageState) = when (p.state) { "on" -> t("যুক্ত আছে: ${p.name}", "Connected: ${p.name}"); "" -> t("দেখা হচ্ছে…", "Checking…"); "offline" -> t("এখন যোগাযোগ করা যাচ্ছে না", "Cannot be reached now"); "not-connected" -> t("এখনো যুক্ত হয়নি", "Not connected yet"); "token" -> t("টোকেন আর কাজ করছে না", "The token no longer works"); else -> t("সমস্যা হচ্ছে", "Something is wrong") }
-
-@Composable
-fun Choices(ui: Ui) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    Bar(t("সেটিংস", "Settings"), ui.back)
-    @Composable fun <T> choice(title: String, list: List<Pair<T, String>>, now: T, pick: (T) -> Unit) { Text(title, style = MaterialTheme.typography.titleMedium); Gap(8.dp); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { list.forEachIndexed { i, (v, label) -> SegmentedButton(v == now, { pick(v) }, SegmentedButtonDefaults.itemShape(i, list.size), icon = {}) { Text(label, maxLines = 1, softWrap = false) } } }; Gap(18.dp) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(4.dp)) {
-        choice(t("ভাষা", "Language"), listOf("bn" to "বাংলা", "en" to "English"), Prefs.lang, Prefs::chooseLang)
-        choice(t("থিম", "Theme"), listOf("" to t("ফোনের মতো", "As phone"), "light" to t("দিন", "Light"), "dark" to t("রাত", "Dark")), Prefs.theme, Prefs::chooseTheme)
-        choice(t("লেখার মাপ", "Text size"), listOf(.9f to t("ছোট", "Small"), 1f to t("সাধারণ", "Normal"), 1.15f to t("বড়", "Large"), 1.3f to t("আরও বড়", "Larger")), Prefs.scale, Prefs::chooseScale)
-        val context = LocalContext.current
-        Card(pad = 0.dp) {
-            Line(Icons.Rounded.Language, t("ওয়েবসাইট দেখুন", "Open the website")) { context.open(ui.desk.site) }
-            Line(Icons.Rounded.AdminPanelSettings, t("পুরো এডমিন প্যানেল", "The full admin panel"), t("ভর্তি, শিক্ষার্থী ও বাকি সব কাজ", "Admissions, students and everything else")) { context.open("${ui.desk.site}/admin") }
-            Line(Icons.AutoMirrored.Rounded.Logout, t("লগআউট", "Sign out"), ui.cloud.me?.s("email").orEmpty()) { ui.question = Question(t("লগআউট করবেন?", "Sign out?"), t("আবার ঢুকতে ইমেইল ও পাসওয়ার্ড লাগবে।", "You will need your email and password again."), t("লগআউট", "Sign out")) { ui.cloud.logout(); ui.desk.forget(); ui.app.filesDir.listFiles()?.filter { it.name.startsWith("draft-") }?.forEach { it.delete() } } }
-        }
-        Text("${t("সংস্করণ", "Version")} ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 10.dp), tones.soft, style = MaterialTheme.typography.bodySmall)
-    }
-}
 
 // ---------- The Facebook page ----------
 private val HASH = Regex("#(নোটিশ|জরুরি|গ্যালারি|গ্যালারী|সংবাদ|ভিডিও|স্লাইডার)")

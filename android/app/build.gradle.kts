@@ -10,8 +10,8 @@ android {
         applicationId = "com.hkadc.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 10
+        versionName = "1.0"
         // Another site (-Psite=http://10.0.2.2:4190) is for trying the app on an emulator.
         manifestPlaceholders["plain"] = providers.gradleProperty("site").getOrElse("").startsWith("http://")
         // Public web config, the same as on the website: access is controlled by firestore.rules.
@@ -22,8 +22,11 @@ android {
         buildConfigField("String", "PROJECT", "\"hkadc-c7210\"")
     }
     buildFeatures { compose = true; buildConfig = true }
+    // The college's own key, kept outside the project. Without it a release cannot be signed.
+    signingConfigs { System.getenv("HKADC_KEYSTORE")?.let { key -> create("college") { storeFile = file(key); storePassword = System.getenv("HKADC_KEY_PASSWORD"); keyAlias = "hkadc"; keyPassword = storePassword } } }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("college")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -56,6 +59,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.biometric:biometric:1.4.0")
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")

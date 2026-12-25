@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.hkadc.app.App
+import com.hkadc.app.BuildConfig
 import com.hkadc.app.data.Doc
 import com.hkadc.app.data.KINDS
 import com.hkadc.app.data.explain
@@ -42,6 +43,8 @@ class Ui(val app: App, val nav: NavHostController) {
     var question by mutableStateOf<Question?>(null)
     /** Something the person must know, until they say OK. */
     var message by mutableStateOf("")
+    /** The lock is up; nothing may float above it. */
+    val locked get() = com.hkadc.app.data.Prefs.guarded && !app.unlocked && cloud.me != null
     var busy by mutableStateOf(false); private set
     /** What a new item starts with, when it comes from the letterhead or from the page. */
     var start: JSONObject? = null
@@ -67,7 +70,7 @@ class Paper(val title: String, val image: Boolean = false, val load: suspend () 
 fun Root(app: App, start: String = "home") {
     val nav = rememberNavController(); val ui = remember { Ui(app, nav) }
     val signedIn = app.cloud.me != null
-    LaunchedEffect(signedIn) { if (signedIn) { launch { runCatching { app.cloud.check() } }; app.desk.askPage(); if (app.desk.page.state == "on") try { app.desk.lookForDue() } catch (_: IOException) {} } }
+    LaunchedEffect(signedIn) { if (signedIn) { launch { runCatching { app.cloud.check() } }; launch { app.desk.lookForUpdate(BuildConfig.VERSION_CODE) }; app.desk.askPage(); if (app.desk.page.state == "on") try { app.desk.lookForDue() } catch (_: IOException) {} } }
     CollegeTheme {
         Scaffold(contentWindowInsets = WindowInsets.navigationBars) { inset ->
             val space = Modifier.padding(inset).consumeWindowInsets(inset).imePadding()
@@ -84,8 +87,9 @@ fun Root(app: App, start: String = "home") {
         }
         ui.photos?.let { (list, first) -> PhotoViewer(list, first) { ui.photos = null } }
         ui.paper?.let { PaperViewer(it) { ui.paper = null } }
+        if (signedIn) Guard(ui)
         if (ui.busy) { BackHandler {}; Box(Modifier.fillMaxSize().background(Color(0x99050B14)).pointerInput(Unit) { detectTapGestures {} }, Alignment.Center) { Surface(shape = MaterialTheme.shapes.large) { Row(Modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp); Text(app.desk.step) } } } }
-        ui.question?.let { q -> AlertDialog({ ui.question = null }, { TextButton({ ui.question = null; q.act() }) { Text(q.yes, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ ui.question = null }) { Text(t("না, থাক", "No")) } }, title = { Text(q.title, style = MaterialTheme.typography.titleLarge) }, text = { Text(q.text) }) }
-        if (ui.message.isNotEmpty()) AlertDialog({ ui.message = "" }, { TextButton({ ui.message = "" }) { Text(t("ঠিক আছে", "OK")) } }, text = { Text(ui.message, style = MaterialTheme.typography.bodyLarge) })
+        if (!ui.locked) ui.question?.let { q -> AlertDialog({ ui.question = null }, { TextButton({ ui.question = null; q.act() }) { Text(q.yes, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ ui.question = null }) { Text(t("না, থাক", "No")) } }, title = { Text(q.title, style = MaterialTheme.typography.titleLarge) }, text = { Text(q.text) }) }
+        if (ui.message.isNotEmpty() && !ui.locked) AlertDialog({ ui.message = "" }, { TextButton({ ui.message = "" }) { Text(t("ঠিক আছে", "OK")) } }, text = { Text(ui.message, style = MaterialTheme.typography.bodyLarge) })
     }
 }

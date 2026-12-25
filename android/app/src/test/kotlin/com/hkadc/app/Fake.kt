@@ -19,7 +19,7 @@ class Fake : Dispatcher() {
     /** What was asked of api/facebook.js. */
     val asked = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
     @Volatile var down = false; @Volatile var refuse = ""; @Volatile var connected = true; @Volatile var token = true; @Volatile var fbFails = false
-    var posts = "[]"
+    var posts = "[]"; var release = ""
     private fun wire(v: Any?): JSONObject = when (v) { is Boolean -> JSONObject().put("booleanValue", v); is Int, is Long -> JSONObject().put("integerValue", "$v"); is List<*> -> JSONObject().put("arrayValue", JSONObject().put("values", JSONArray(v.map(::wire)))); is Map<*, *> -> JSONObject().put("mapValue", JSONObject().put("fields", JSONObject(v.entries.associate { (it.key as String) to wire(it.value) }))); else -> JSONObject().put("stringValue", "$v") }
     fun put(path: String, vararg fields: Pair<String, Any>) { docs[path] = JSONObject(fields.associate { it.first to wire(it.second) }) }
     fun has(path: String) = docs.containsKey(path)
@@ -35,6 +35,7 @@ class Fake : Dispatcher() {
         if (down) return MockResponse(503)
         if ("signInWithPassword" in path) return if ("right" in body) ok("""{"localId":"boss","refreshToken":"r","idToken":"i","expiresIn":"3600"}""") else no(400, "INVALID_LOGIN_CREDENTIALS")
         if (path.startsWith("/token")) return if (token) ok("""{"refresh_token":"r","id_token":"i","expires_in":"3600"}""") else no(400, "TOKEN_EXPIRED")
+        if (path == "/app.json" && release.isNotEmpty()) return ok(release)
         if (path == "/api/ping") return MockResponse(204)
         if (path == "/api/facebook") {
             if (!connected) return MockResponse(409, body = """{"error":"not-connected"}""")
@@ -50,6 +51,7 @@ class Fake : Dispatcher() {
             val key = f?.getJSONObject("field")?.getString("fieldPath") ?: q.getJSONArray("orderBy").getJSONObject(0).getJSONObject("field").getString("fieldPath")
             return ok(JSONArray(all(col).filter { p -> docs[p]!!.optJSONObject(key).let { it != null && (f == null || it.toString() == f.getJSONObject("value").toString()) } }.map { JSONObject().put("document", out(it)) }))
         }
+        if (path.endsWith(":runAggregationQuery")) return ok("""[{"result":{"aggregateFields":{"n":{"integerValue":"${all(JSONObject(body).getJSONObject("structuredAggregationQuery").getJSONObject("structuredQuery").getJSONArray("from").getJSONObject(0).getString("collectionId")).size}"}}}}]""")
         if (path.endsWith(":commit")) {
             val w = JSONObject(body).getJSONArray("writes")
             for (i in 0 until w.length()) { val one = w.getJSONObject(i); one.optString("delete").ifEmpty { null }?.let { docs.remove(it.substringAfter("/documents/")) }
@@ -68,10 +70,11 @@ class Fake : Dispatcher() {
         (androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
         app.getSharedPreferences("login", 0).edit().clear().commit()
         app.cloud = Cloud(app.getSharedPreferences("login", 0), OkHttpClient(), "k", "p", "$base/id", "$base/token", "$base/db"); app.desk = Desk(app.cloud, base)
-        Prefs.chooseLang("bn"); Prefs.chooseTheme("light"); Prefs.chooseScale(1f); sample(); return app
+        Prefs.chooseLang("bn"); Prefs.chooseTheme("light"); Prefs.chooseScale(1f); Prefs.chooseDesign("1"); Prefs.guard(false); app.unlocked = false; app.leftAt = 0; sample(); return app
     }
     private fun sample() {
         put("admins/boss", "name" to "মোঃ করিম", "email" to "a@b.c"); put("settings/site", "name" to "হাজী কেরামত আলী ডিগ্রী কলেজ", "address" to "গলাচিপা, পটুয়াখালী", "established" to "1998", "padStyle" to "arch"); put("counters/2026", "last" to 41)
+        put("activity/x1", "uid" to "boss", "name" to "মোঃ করিম", "action" to "add", "text" to "নোটিশ: শীতকালীন ছুটির নোটিশ", "at" to "2026-12-26T20:00:00Z")
         put("notices/n1", "title" to "অর্ধ-বার্ষিক পরীক্ষার সময়সূচী", "body" to "পরীক্ষা **১০ জানুয়ারি** থেকে শুরু হবে।\n- প্রবেশপত্র আনতে হবে", "date" to "2026-12-22", "category" to "এইচএসসি", "urgent" to true, "pad" to true, "memo" to "নোটিশ/২০২৬/০৪১", "views" to 56, "files" to listOf(mapOf("name" to "রুটিন", "url" to "", "kind" to "pdf", "size" to 14, "ids" to listOf("piece1"))), "signed" to listOf("page1"))
         put("notices/n2", "title" to "শীতকালীন ছুটির নোটিশ", "body" to "কলেজ বন্ধ থাকবে।", "date" to "2026-12-30", "category" to "সাধারণ"); put("photos/piece1", "image" to "data:application/pdf;base64,JVBERi0xLjQ="); put("letters/page1", "image" to JPG)
         put("courses/c1", "name" to "এইচএসসি", "order" to 1); put("slides/s1", "title" to "ভর্তি চলছে", "image" to JPG, "photoId" to "f1", "on" to true, "order" to 1); put("photos/f1", "image" to JPG); put("slides/s2", "title" to "আমাদের ক্যাম্পাস", "image" to BLUE, "photoId" to "f2", "on" to false, "order" to 2); put("photos/f2", "image" to BLUE)

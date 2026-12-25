@@ -93,4 +93,7 @@ npm run dev
 
 - চালানো: `cd android && ./gradlew :app:testDebugUnitTest :app:assembleTrial`
 - ফেসবুক: `api/facebook.js`, Vercel-এ `FB_PAGE_TOKEN` ও `FB_PAGE_ID` বসালে চালু হয়। টোকেন ফোনে যায় না।
+- অ্যাপের নাম **My HKADC**। তিনটি ডিজাইন (`ui/Front.kt`), সেটিংস থেকে বদলানো যায়।
+- আসল APK: `HKADC_KEYSTORE` (চাবির ফাইলের ঠিকানা) ও `HKADC_KEY_PASSWORD` পরিবেশে দিয়ে `./gradlew :app:assembleRelease`। চাবি রিপোজিটরিতে রাখা যাবে না; সব সংস্করণে একই চাবি লাগবে।
+- নতুন সংস্করণ: `versionCode` ও `versionName` বাড়ান, তারপর `public/app.json`-এ `version`, `name`, `notes` ও `url` (একই সাইটের ঠিকানা) বসালে পুরোনো অ্যাপ নিজেই খবর দেবে।
 - `src/admin/schema.ts`-এর ঘর বদলালে `android/app/src/main/kotlin/com/hkadc/app/data/Kinds.kt`-ও বদলাতে হবে।

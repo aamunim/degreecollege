@@ -10,6 +10,9 @@ import coil3.disk.directory
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.hkadc.app.data.Cloud
 import com.hkadc.app.data.Desk
 import com.hkadc.app.data.Prefs
@@ -28,6 +31,11 @@ class App : Application(), SingletonImageLoader.Factory {
     private val http by lazy { OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build() }
     lateinit var cloud: Cloud
     lateinit var desk: Desk
+    /** Proves that the person holding the phone may use it; replaced in tests. */
+    var prover: Prover = Finger()
+    /** Proven since the app was last away for long. Lost with the app itself, so a fresh start asks again. */
+    var unlocked by mutableStateOf(false)
+    var leftAt = 0L
     val media by lazy { Media(this) }
 
     override fun onCreate() {

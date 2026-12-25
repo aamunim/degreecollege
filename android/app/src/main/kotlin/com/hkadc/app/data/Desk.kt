@@ -26,7 +26,7 @@ class Desk(val cloud: Cloud, val site: String) {
 
     fun shelf(col: String) = shelves.getOrPut(col) { Shelf() }
     fun rows(col: String) = shelf(col).rows.orEmpty()
-    fun forget() { shelves.clear(); page = PageState(""); details = null }
+    fun forget() { shelves.clear(); counts = emptyMap(); recent = emptyList(); due = emptyList(); page = PageState(""); details = null }
     suspend fun load(col: String, force: Boolean = false) {
         val s = shelf(col); val now = System.currentTimeMillis()
         if (s.loading || (!force && s.rows != null && now - s.at < 120_000)) return
@@ -132,6 +132,14 @@ class Desk(val cloud: Cloud, val site: String) {
         cloud.commit(changed.map { (i, x) -> cloud.put("slides", x.id, JSONObject().put("order", i + 1)) }); changed.forEach { (i, x) -> change("slides", x.id, JSONObject().put("order", i + 1)) }
         note("edit", "হোম স্লাইডার: ক্রম বদল")
     }
+
+    /** For the first screen: how many of each, and what was done last. */
+    var counts by mutableStateOf<Map<String, Int>>(emptyMap()); private set
+    var recent by mutableStateOf<List<Doc>>(emptyList()); private set
+    suspend fun glance() { try { counts = KINDS.keys.associateWith { cloud.count(it) }; recent = cloud.latest("activity", "at", 3) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the screen works without them */ } }
+    /** A newer app, when the site offers one: `name`, `notes`, `notesEn` and where to get it. */
+    var update by mutableStateOf<Doc?>(null); private set
+    suspend fun lookForUpdate(now: Int) { try { val d = Doc(JSONObject(cloud.call("$site/app.json"))); update = d.takeIf { it.n("version").toInt() > now && it.s("url").startsWith("$site/") } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
 
     // ---------- Photos of an album ----------
     suspend fun photosOf(album: String) = if (album == "other") cloud.having("gallery", "date") else cloud.where("gallery", "albumId", album).sortedBy { it.n("order") }
