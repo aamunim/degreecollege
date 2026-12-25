@@ -1,15 +1,15 @@
 package com.hkadc.app
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import coil3.request.allowHardware
 import coil3.request.crossfade
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
-import com.hkadc.app.data.Prefs
-import com.hkadc.app.ui.LocalMoving
+import com.hkadc.app.data.*
 import com.hkadc.app.ui.Root
 import org.junit.After
 import org.junit.Assert.*
@@ -18,71 +18,71 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /** Walks through the app and keeps a picture of every screen in build/shots. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h760dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val fake = Fake(); private lateinit var app: App
-    @Before fun open() { app = fake.start(); coil3.SingletonImageLoader.setUnsafe(app.newImageLoader(app).newBuilder().crossfade(false).allowHardware(false).build()); wait { app.repo.refresh() } }
+    @Before fun open() { app = fake.start(); coil3.SingletonImageLoader.setUnsafe(app.newImageLoader(app).newBuilder().crossfade(false).allowHardware(false).build()) }
     @After fun close() = fake.stop()
-    private fun show(start: String = "home") { rule.setContent { CompositionLocalProvider(LocalMoving provides false) { Root(app, start) } }; rule.waitForIdle() }
-    private fun shot(name: String) { repeat(6) { rule.waitForIdle(); Thread.sleep(150); rule.mainClock.advanceTimeBy(150) }; rule.waitForIdle(); rule.onAllNodes(isRoot()).onFirst().captureRoboImage("build/shots/$name.png") }
+    private fun show(start: String = "home", login: Boolean = true) { if (login) wait { app.cloud.login("a@b.c", "right") }; rule.setContent { Root(app, start) }; rule.waitForIdle() }
+    private fun shot(name: String) { repeat(5) { rule.waitForIdle(); Thread.sleep(120) }; rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/shots/$name.png") }
     private fun see(text: String) = rule.waitUntil(8000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
-    private fun tap(text: String) { rule.onAllNodesWithText(text, substring = true).onFirst().performClick(); rule.waitForIdle() }
-    private fun scroll(text: String) = rule.onAllNodes(hasScrollToNodeAction()).filterToOne(hasAnyDescendant(hasText("", substring = true)) and !hasScrollToIndexActionOnRow()).performScrollToNode(hasText(text, substring = true))
-    private fun hasScrollToIndexActionOnRow() = SemanticsMatcher("sideways") { androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange in it.config }
+    private fun gone(text: String) = rule.waitUntil(8000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
+    /** Lets the app work on until this is so and nothing covers the screen. */
+    private fun until(what: () -> Boolean) = rule.waitUntil(8000) { rule.waitForIdle(); what() && app.desk.step.isEmpty() }
+    private fun tap(text: String) { rule.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick(); rule.waitForIdle() }
+    private fun press(text: String) { rule.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick(); rule.waitForIdle() }
+    private fun icon(text: String) { rule.onAllNodesWithContentDescription(text, substring = true).onFirst().performClick(); rule.waitForIdle() }
+    private fun type(label: String, v: String) = rule.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(v)
+    /** Plays the camera app: writes a photo where it was asked to. */
+    private fun snap(ok: Boolean = true) {
+        val shadow = shadowOf(rule.activity); val asked = shadow.nextStartedActivityForResult; assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, asked.intent.action); assertTrue(asked.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+        @Suppress("DEPRECATION") val to = asked.intent.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)!!; if (ok) File(app.cacheDir, "shots/${to.lastPathSegment}").writeBytes(Fake.jpeg(-0x449955))
+        rule.runOnUiThread { shadow.receiveResult(asked.intent, if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED, null) }; rule.waitForIdle()
+    }
 
-    @Test fun home() { show(); see("আজকের ক্লাস"); see("এখন চলছে"); shot("home1"); scroll("আসন্ন অনুষ্ঠান"); shot("home2"); scroll("অধ্যক্ষের বাণী"); shot("home3") }
-    @Test fun notices() {
-        show(); rule.onAllNodesWithText("নোটিশ").filterToOne(hasClickAction()).performClick(); see("নোটিশ বোর্ড"); shot("notices")
-        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("ছুটি"); see("শীতকালীন"); assertEquals(0, rule.onAllNodesWithText("ফরম পূরণ", substring = true).fetchSemanticsNodes().size)
-        rule.onNodeWithContentDescription("মুছুন").performClick(); tap("অর্ধ-বার্ষিক"); see("স্মারক নং"); see("প্রবেশপত্র"); shot("notice")
-        assertTrue("n1" in Prefs.read); rule.onNodeWithContentDescription("সেভ করুন").performClick(); assertTrue("n1" in Prefs.saved)
-        scroll("আসন বিন্যাস"); shot("notice2"); rule.waitUntil(5000) { fake.sent.any { "notices/n1" in it.replace("\\/", "/") && "increment" in it } }
-        rule.onNodeWithContentDescription("ফিরে যান").performClick(); see("নোটিশ বোর্ড")
-    }
-    @Test fun routine() { show("routine"); see("এখন চলছে"); shot("routine"); tap("সোম"); see("আইসিটি"); tap("ডিগ্রী (পাস)"); see("ক্লাস নেই"); assertEquals("ডিগ্রী (পাস)", Prefs.course) }
-    @Test fun more() { show("more"); see("কোর্সসমূহ"); shot("more"); tap("কোর্সসমূহ"); see("জাতীয় বিশ্ববিদ্যালয়ের"); shot("courses") }
-    @Test fun people() { show(); tap("শিক্ষক"); see("প্রভাষক"); shot("people"); tap("প্রভাষক"); see("হিসাববিজ্ঞান"); shot("person") }
-    @Test fun gallery() { show(); tap("গ্যালারি"); see("আমাদের ক্যাম্পাস"); shot("gallery"); tap("আমাদের ক্যাম্পাস"); rule.waitUntil(8000) { rule.onAllNodesWithContentDescription("লাইব্রেরি", substring = true).fetchSemanticsNodes().isNotEmpty() }; shot("album"); rule.onAllNodesWithContentDescription("লাইব্রেরি", substring = true).onFirst().performClick(); see("/ ৪"); shot("photo"); rule.onNodeWithContentDescription("বন্ধ করুন").performClick() }
-    @Test fun rest() { show("principal"); see("স্বাগতম"); shot("principal") }
-    @Test fun contact() { show("contact"); see("ম্যাপে দেখুন"); shot("contact") }
-    @Test fun news() { show("news"); see("বিজয় দিবস"); shot("news"); tap("মহান বিজয়"); see("নমুনা সংবাদ"); shot("story") }
-    @Test fun videos() { show("videos"); rule.waitForIdle(); shot("videos") }
-    @Test fun choices() { show("settings"); tap("English"); see("Text size"); assertEquals("en", Prefs.lang); tap("Dark"); assertEquals("dark", Prefs.theme); shot("settings-en"); tap("Larger"); shot("settings-large"); assertEquals(1.3f, Prefs.scale); Prefs.chooseScale(1f) }
-    @Test fun english() { Prefs.chooseLang("en"); show(); see("Today's classes"); shot("home-en") }
-    @Test fun dark() { Prefs.chooseTheme("dark"); show(); see("আজকের ক্লাস"); shot("home-dark") }
-    @Test fun large() { Prefs.chooseScale(1.3f); show(); see("আজকের ক্লাস"); shot("home-large"); Prefs.chooseScale(1f) }
-    @Test fun offline() { fake.down = true; wait { app.repo.refresh(true) }; show(); see("ইন্টারনেট নেই"); see("আজকের ক্লাস"); shot("offline") }
     @Test fun login() {
-        show("mine"); shot("login"); tap("লগইন করুন"); see("রোল ও পাসওয়ার্ড দিন")
-        fake.answer("signInWithPassword", "!400{\"error\":{\"message\":\"INVALID_LOGIN_CREDENTIALS\"}}"); val boxes = rule.onAllNodes(hasSetTextAction()); boxes[0].performTextInput("1001"); boxes[1].performTextInput("demo1234"); tap("লগইন করুন"); see("মেলেনি")
-        fake.answer("signInWithPassword", """{"localId":"s1","refreshToken":"r","idToken":"i","expiresIn":"3600"}""")
-        fun f(vararg p: Pair<String, String>) = p.joinToString(",") { """"${it.first}":{"stringValue":"${it.second}"}""" }
-        fake.answer("/students/s1", """{"name":"x/students/s1","fields":{${f("name" to "নমুনা শিক্ষার্থী", "roll" to "1001", "program" to "এইচএসসি", "session" to "2026-27")}}}""")
-        fun sub(n: String, m: Int, g: String) = """{"mapValue":{"fields":{"name":{"stringValue":"$n"},"marks":{"integerValue":"$m"},"grade":{"stringValue":"$g"}}}}"""
-        // The stand-in answers every query alike, so one row carries what each part needs.
-        fake.answer(":runQuery", """[{"document":{"name":"x/r/r1","fields":{${f("exam" to "অর্ধ-বার্ষিক পরীক্ষা", "year" to "2026", "gpa" to "4.50", "month" to "2026-11", "title" to "ডিসেম্বর মাসের বেতন", "dueDate" to "2026-12-31")},"present":{"integerValue":"19"},"total":{"integerValue":"22"},"amount":{"integerValue":"300"},"paid":{"booleanValue":false},"subjects":{"arrayValue":{"values":[${sub("বাংলা", 74, "A")},${sub("ইংরেজি", 71, "A")},${sub("আইসিটি", 86, "A+")}]}}}}}]""")
-        tap("লগইন করুন"); see("৪.৫০"); shot("mine"); scroll("বকেয়া"); shot("mine2"); rule.onNodeWithContentDescription("লগআউট").performClick(); rule.onAllNodesWithText("লগআউট").onFirst().performClick(); see("শিক্ষার্থী লগইন"); assertEquals("", app.cloud.uid)
+        show(login = false); see("এডমিন অ্যাপ"); shot("login"); tap("লগইন করুন"); see("ইমেইল ও পাসওয়ার্ড দিন"); type("ইমেইল", "a@b.c"); type("পাসওয়ার্ড", "wrong"); tap("লগইন করুন"); see("মেলেনি"); type("পাসওয়ার্ড", "right"); tap("লগইন করুন"); see("কলেজ প্যাড"); see("মোঃ করিম")
+        icon("সেটিংস"); shot("settings"); press("লগআউট"); rule.onAllNodesWithText("লগআউট").onLast().performClick(); see("এডমিন অ্যাপ"); assertNull(app.cloud.me)
     }
-    @Test fun admission() {
-        fake.answer(":commit", "{}"); show("admission"); see("শিক্ষার্থীর নাম"); shot("admission"); fun put(label: String, v: String) = rule.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(v)
-        put("শিক্ষার্থীর নাম", "পরীক্ষা"); put("পিতার নাম", "পিতা"); put("মাতার নাম", "মাতা"); put("মোবাইল নম্বর", "০১৭১২৩৪৫৬৭৮"); put("ঠিকানা", "গলাচিপা"); fun next(t: String) = rule.onNodeWithText(t).performScrollTo().performClick()
-        next("পরের ধাপ"); see("সবগুলো ঘর"); rule.onNodeWithContentDescription("তারিখ বাছুন", useUnmergedTree = true).let { runCatching { it.assertExists() } }
-        rule.onNode(SemanticsMatcher("date") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "তারিখ বাছুন" }).performScrollTo().performClick(); rule.waitForIdle(); rule.onAllNodesWithText("15", substring = true).filter(hasClickAction()).onFirst().performClick(); rule.onNodeWithText("ঠিক আছে").performClick()
-        next("পরের ধাপ"); see("এসএসসি রোল"); shot("admission2"); fun pick(label: String, v: String) { rule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick(); rule.waitForIdle(); rule.onAllNodesWithText(v).onLast().performClick() }
-        pick("কোর্স", "এইচএসসি"); pick("এসএসসি বোর্ড", "বরিশাল"); put("এসএসসি রোল", "১২৩"); put("পাসের সাল", "2026"); put("এসএসসি জিপিএ", "৪.৫"); next("পরের ধাপ"); see("গলাচিপা"); shot("admission3"); rule.onNodeWithText("জমা দিন").performScrollTo().performClick(); see("ট্র্যাকিং কোড"); see("আবেদন জমা হয়েছে"); shot("admission4")
-        val sent = fake.sent.last { "admissionStatus" in it }; for (part in listOf("01712345678", "\"4.5\"", "\"123\"", "2010-12-15", "\"pending\"", "বরিশাল")) assertTrue(part, part in sent)
+    @Test fun home() { show(); see("যুক্ত আছে"); see("১টি এখনো পেজে যায়নি"); shot("home"); listOf("নোটিশ", "হোম স্লাইডার", "গ্যালারি", "ভিডিও", "সংবাদ", "কলেজ প্যাড").forEach { rule.onNode(hasText(it) and hasClickAction()).assertExists() } }
+    @Test fun english() { Prefs.chooseLang("en"); show(); see("Letterhead"); shot("home-en"); tap("Notices"); see("New notice"); tap("New notice"); see("Publish"); shot("edit-en") }
+    @Test fun dark() { Prefs.chooseTheme("dark"); show("list/notices"); see("শীতকালীন"); shot("notices-dark") }
+    @Test fun large() { Prefs.chooseScale(1.3f); show(); see("যুক্ত আছে"); shot("home-large"); tap("নোটিশ"); see("শীতকালীন"); tap("শীতকালীন"); see("বিস্তারিত"); shot("edit-large") }
+    @Test fun offline() { wait { app.cloud.login("a@b.c", "right") }; fake.down = true; show("list/news", false); see("আবার চেষ্টা করুন"); shot("offline"); fake.down = false; tap("আবার চেষ্টা করুন"); see("মহান বিজয়") }
+    @Test fun notice() {
+        show("list/notices"); see("অর্ধ-বার্ষিক"); shot("notices"); tap("নতুন নোটিশ"); see("প্রকাশ করুন"); shot("edit"); tap("প্রকাশ করুন"); see("শিরোনাম দিন"); tap("ঠিক আছে")
+        type("শিরোনাম", "ভর্তির নোটিশ"); type("বিস্তারিত", "ভর্তি শুরু"); val photos = fake.all("photos").size
+        rule.onAllNodesWithText("ছবি তুলুন").onFirst().performScrollTo().performClick(); snap(false); rule.onNodeWithText("ফাইলের নাম").assertDoesNotExist(); rule.onAllNodesWithText("ছবি তুলুন").onFirst().performScrollTo().performClick(); snap(); see("ফাইলের নাম"); shot("edit-photo")
+        rule.onNodeWithText("আরও অপশন").performScrollTo().performClick(); rule.onNodeWithText("ফেসবুক পেজেও দিন").performScrollTo(); shot("edit-more"); tap("প্রকাশ করুন"); until { fake.all("notices").size == 3 && fake.asked.isNotEmpty() }; see("নতুন নোটিশ"); see("ভর্তির নোটিশ"); see("ফেসবুকে আছে"); assertEquals(photos + 1, fake.all("photos").size); assertFalse(File(app.filesDir, "draft-notices-new.json").exists())
     }
-    @Test fun paper() {
-        val b = java.io.ByteArrayOutputStream(); android.graphics.Bitmap.createBitmap(300, 420, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(-0x336699) }.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, b)
-        val file = java.io.File(app.cacheDir, "x.jpg").apply { writeBytes(b.toByteArray()) }; var tries = 0
-        rule.setContent { com.hkadc.app.ui.CollegeTheme { com.hkadc.app.ui.PaperViewer(com.hkadc.app.ui.Paper("নমুনা", true) { if (tries++ == 0) throw java.io.IOException() else file }) {} } }
-        see("আবার চেষ্টা করুন"); rule.onNode(hasText("আবার চেষ্টা করুন") and hasClickAction()).performClick(); rule.waitUntil(8000) { rule.onAllNodesWithContentDescription("ফোনে জমা করুন").fetchSemanticsNodes().isNotEmpty() }; shot("paper")
+    @Test fun leaving() {
+        show("list/notices"); see("শীতকালীন"); tap("শীতকালীন"); see("নোটিশ সম্পাদনা"); icon("ফিরে যান"); see("অর্ধ-বার্ষিক"); tap("শীতকালীন"); see("নোটিশ সম্পাদনা"); type("শিরোনাম", "বদল "); icon("ফিরে যান"); see("বের হবেন"); shot("leave"); tap("না, থাক"); see("নোটিশ সম্পাদনা"); icon("ফিরে যান"); tap("বের হব"); see("অর্ধ-বার্ষিক"); assertEquals("শীতকালীন ছুটির নোটিশ", fake.value("notices/n2", "title"))
+        icon("আরও: শীতকালীন"); shot("menu"); tap("মুছে ফেলুন"); see("ফেরত আনা যাবে না"); tap("মুছে ফেলুন"); gone("শীতকালীন"); assertFalse(fake.has("notices/n2"))
     }
+    @Test fun unfinished() { File(app.filesDir, "draft-news-new.json").let { f -> Form(NEWS, null).apply { texts["title"] = "আধা লেখা" }.write(f) }; show("edit/news/new"); see("ফিরিয়ে আনা হয়েছে"); see("আধা লেখা"); tap("বাদ দিন"); gone("আধা লেখা") }
+    @Test fun failure() { show("list/news"); see("মহান বিজয়"); fake.fbFails = true; tap("নতুন সংবাদ"); type("শিরোনাম", "নতুন খবর"); type("বিস্তারিত", "লেখা"); tap("প্রকাশ করুন"); see("ফেসবুকে যায়নি"); see("টোকেন"); shot("fb-failed"); tap("ঠিক আছে"); see("নতুন খবর"); assertEquals(2, fake.all("news").size)
+        fake.refuse = "/news/"; tap("নতুন সংবাদ"); type("শিরোনাম", "তৃতীয়"); type("বিস্তারিত", "লেখা"); tap("প্রকাশ করুন"); see("অনুমতি নেই"); tap("ঠিক আছে"); see("তৃতীয়"); see("প্রকাশ করুন") }
+    @Test fun slides() { show("list/slides"); see("ভর্তি চলছে"); shot("slides"); icon("আরও: আমাদের"); tap("চালু করুন"); until { fake.value("slides/s2", "on") == "true" }; tap("নতুন স্লাইড"); see("আড়াআড়ি"); press("ছবি তুলুন"); snap(); until { rule.onAllNodesWithText("বাদ দিন").fetchSemanticsNodes().isNotEmpty() }; shot("edit-slide"); tap("প্রকাশ করুন"); until { fake.all("slides").size == 3 } }
+    @Test fun album() {
+        show("list/albums"); see("বিজয় দিবস"); shot("albums"); tap("বিজয় দিবস"); see("২টি ছবি ফেসবুকে যায়নি"); shot("album"); tap("ছবি তুলুন"); snap(); see("৩টি ছবি ফেসবুকে যায়নি"); until { fake.value("albums/a1", "count") == "3" }; tap("ফেসবুকে দিন"); until { fake.asked.any { it.optString("col") == "albums" } }
+        rule.onAllNodesWithContentDescription("ছবি").onFirst().performTouchInput { longClick() }; see("১টি বাছাই"); shot("album-pick"); icon("মুছে ফেলুন"); tap("মুছে ফেলুন"); until { fake.value("albums/a1", "count") == "2" }
+    }
+    @Test fun newAlbum() { show("list/albums"); see("বিজয় দিবস"); tap("নতুন অ্যালবাম"); type("অ্যালবামের নাম", "পিকনিক"); tap("অ্যালবাম খুলুন"); see("এখনো কোনো ছবি নেই"); see("পিকনিক"); icon("ফিরে যান"); see("নতুন অ্যালবাম") }
+    @Test fun videos() { show("list/videos"); see("নবীন বরণ"); shot("videos"); tap("নতুন ভিডিও"); type("YouTube বা Facebook লিংক", "abc"); type("শিরোনাম", "ভিডিও"); tap("প্রকাশ করুন"); see("ভিডিও লিংক দিন"); shot("edit-video") }
+    @Test fun news() { show("list/news"); see("মহান বিজয়"); shot("news"); tap("মহান বিজয়"); see("সংবাদ সম্পাদনা"); shot("edit-news") }
+    @Test fun pad() { show("pad"); see("বিষয়"); tap("PDF দেখুন"); see("আগে বিষয়"); tap("ঠিক আছে"); type("বিষয়", "ছুটির বিজ্ঞপ্তি"); type("বিস্তারিত", "কলেজ বন্ধ"); press("পরের নম্বর"); see("০৪২"); shot("pad"); tap("নোটিশ হিসেবে"); see("নতুন নোটিশ"); see("ছুটির বিজ্ঞপ্তি"); tap("প্রকাশ করুন"); until { fake.all("notices").size == 3 }; assertEquals("42", fake.value("counters/2026", "last")) }
+    @Test fun facebook() {
+        fake.posts = """[{"id":"7_5","text":"#সংবাদ\nফুটবলে জয়\nআন্তঃকলেজ ফাইনালে জয়","at":"2026-12-26T05:00:00+0000","link":"https://f/5","video":"","cover":"","pictures":[]}]"""
+        show("facebook"); see("ফুটবলে জয়"); see("পেজে যায়নি"); shot("facebook"); tap("অন্য জায়গায়"); see("কোথায় যাবে"); tap("বাতিল"); tap("সংবাদ-এ আনুন"); see("নতুন সংবাদ"); see("পেজে আবার যাবে না"); tap("প্রকাশ করুন"); until { fake.all("news").size == 2 }; assertTrue(fake.asked.isEmpty())
+    }
+    @Test fun unconnected() { fake.connected = false; show(); see("এখনো যুক্ত হয়নি"); tap("ফেসবুক পেজ"); see("Vercel"); shot("facebook-off"); icon("ফিরে যান"); tap("নোটিশ"); see("শীতকালীন"); tap("নতুন নোটিশ"); type("শিরোনাম", "ক"); type("বিস্তারিত", "খ"); tap("প্রকাশ করুন"); until { fake.all("notices").size == 3 }; assertTrue(fake.all("notices").none { fake.value(it, "fbDue") == "true" }) }
 }

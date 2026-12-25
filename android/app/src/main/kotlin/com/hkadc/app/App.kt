@@ -11,12 +11,11 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import com.hkadc.app.data.Cloud
+import com.hkadc.app.data.Desk
 import com.hkadc.app.data.Prefs
-import com.hkadc.app.data.Repo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -26,21 +25,20 @@ import java.util.concurrent.TimeUnit
 class App : Application(), SingletonImageLoader.Factory {
     /** Work that should finish even when its screen is left. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val http by lazy { OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build() }
-    lateinit var repo: Repo
+    private val http by lazy { OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build() }
     lateinit var cloud: Cloud
+    lateinit var desk: Desk
+    val media by lazy { Media(this) }
 
     override fun onCreate() {
         super.onCreate()
         Prefs.open(this)
-        repo = Repo(filesDir, http, BuildConfig.SITE).apply { openSaved() }
-        cloud = Cloud(getSharedPreferences("login", MODE_PRIVATE), filesDir, http, BuildConfig.API_KEY, BuildConfig.PROJECT)
+        cloud = Cloud(getSharedPreferences("login", MODE_PRIVATE), http, BuildConfig.API_KEY, BuildConfig.PROJECT)
+        if (BuildConfig.FIRE.isNotEmpty()) cloud = Cloud(getSharedPreferences("login", MODE_PRIVATE), http, "k", BuildConfig.PROJECT, "${BuildConfig.FIRE}:9099/identitytoolkit.googleapis.com", "${BuildConfig.FIRE}:9099/securetoken.googleapis.com", "${BuildConfig.FIRE}:8080")
+        desk = Desk(cloud, BuildConfig.SITE)
     }
-    private val counted = HashSet<String>()
-    /** One view for each opening of the app. A failed count must never get in the way of reading. */
-    fun countOnce(col: String, id: String) { if (counted.add(id)) scope.launch { runCatching { cloud.countView(col, id) } } }
     val papers by lazy { Papers(this) }
-    /** A small file from the website, as it is. */
+    /** A file from the web, as it is. */
     suspend fun fetch(url: String): ByteArray = withContext(Dispatchers.IO) { http.newCall(Request.Builder().url(url).build()).execute().use { r -> if (!r.isSuccessful) throw IOException("http ${r.code}"); r.body.bytes() } }
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })); add(SvgDecoder.Factory()) }

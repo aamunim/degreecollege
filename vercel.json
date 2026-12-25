@@ -1,5 +1,6 @@
 {
   "buildCommand": "npm run build && mv dist/index.html dist/app.html",
+  "functions": { "api/facebook.js": { "maxDuration": 60 } },
   "rewrites": [
     { "source": "/", "destination": "/api/page?col=home" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },

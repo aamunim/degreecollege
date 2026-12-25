@@ -10,7 +10,7 @@ const TEXT: Record<'bn' | 'en', [string, string[]][]> = {
       'এগুলো শুধু ভর্তির কাজে লাগে। কলেজের দায়িত্বপ্রাপ্ত ব্যক্তিরাই এডমিন প্যানেল থেকে দেখতে পারেন।',
       'ট্র্যাকিং কোড দিয়ে কেবল আবেদনের অবস্থা দেখা যায়, ব্যক্তিগত তথ্য নয়।']],
     ['শিক্ষার্থীর তথ্য', ['শিক্ষার্থীর নাম, রোল, কোর্স, সেশন, মোবাইল নম্বর, ফলাফল, উপস্থিতি ও বেতনের হিসাব রাখা হতে পারে। শিক্ষার্থী লগইন করে শুধু নিজেরটা দেখতে পারে, আর দেখতে পারেন কলেজের দায়িত্বপ্রাপ্ত ব্যক্তিরা।']],
-    ['সবাই যা দেখতে পায়', ['নোটিশ, সংবাদ, ছবি এবং শিক্ষক ও কর্মচারীদের পরিচিতি সবার জন্য প্রকাশিত।']],
+    ['সবাই যা দেখতে পায়', ['নোটিশ, সংবাদ, ছবি এবং শিক্ষক ও কর্মচারীদের পরিচিতি সবার জন্য প্রকাশিত। নোটিশ, সংবাদ, ছবি ও ভিডিও কলেজের ফেসবুক পেজেও দেওয়া হতে পারে। শিক্ষার্থী বা আবেদনকারীর ব্যক্তিগত তথ্য সেখানে পাঠানো হয় না।']],
     ['ওয়েবসাইট দেখার সময়', [
       'এই ওয়েবসাইটে কোনো বিজ্ঞাপন নেই এবং আপনাকে অনুসরণ করার কোনো ব্যবস্থা নেই।',
       'নোটিশ ও সংবাদ কতবার দেখা হয়েছে শুধু সেই সংখ্যা গোনা হয়, কে দেখেছেন তা রাখা হয় না। ভুল ঠিকানায় কেউ এলে শুধু ঠিকানাটি ও সংখ্যা রাখা হয়।',
@@ -26,7 +26,7 @@ const TEXT: Record<'bn' | 'en', [string, string[]][]> = {
       'It is used only for admission. Only authorised college staff can see it, in the admin panel.',
       'The tracking code shows only the status of an application, never personal details.']],
     ['Student records', ["A student's name, roll, course, session, mobile number, results, attendance and fee records may be kept. Students see only their own after logging in; authorised college staff can see them too."]],
-    ['What everyone can see', ['Notices, news, photos and the profiles of teachers and staff are public.']],
+    ['What everyone can see', ["Notices, news, photos and the profiles of teachers and staff are public. Notices, news, photos and videos may also be posted on the college's Facebook page. Personal details of students or applicants are never sent there."]],
     ['When you visit', [
       'This website has no advertising and does not track you.',
       'We count how many times a notice or news item was viewed, not who viewed it. When someone opens a wrong address, only that address and a count are kept.',

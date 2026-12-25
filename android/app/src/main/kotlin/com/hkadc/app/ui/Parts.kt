@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.hkadc.app.data.Clock
 import com.hkadc.app.data.Doc
-import com.hkadc.app.data.Repo
+import com.hkadc.app.data.Desk
 import com.hkadc.app.data.blocks
 import com.hkadc.app.data.bullet
 import com.hkadc.app.data.item
@@ -116,20 +116,19 @@ fun Bar(title: String, back: (() -> Unit)? = null, actions: @Composable RowScope
     Arcade()
 }
 
-/** A page of public content: fetches what is stale, and again when pulled down. */
+/** A list from the database: fetched when stale, and again when pulled down. */
 @Composable
-fun Page(repo: Repo, title: String? = null, back: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}, top: @Composable () -> Unit = {}, parts: List<Repo.Part> = listOf(repo.news, repo.rest), space: Dp = 14.dp, content: LazyListScope.() -> Unit) {
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { parts.forEach { launch { it.refresh() } } }
+fun Page(desk: Desk, col: String, title: String, back: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, top: @Composable () -> Unit = {}, content: LazyListScope.(List<Doc>) -> Unit) {
+    val scope = rememberCoroutineScope(); val shelf = desk.shelf(col)
+    LaunchedEffect(col) { desk.load(col) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (title != null) Bar(title, back, actions)
+        Bar(title, back, actions)
         top()
-        PullToRefreshBox(parts.any { it.loading && it.json != null }, { parts.forEach { scope.launch { it.refresh(true) } } }, Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 28.dp), verticalArrangement = Arrangement.spacedBy(space)) {
-                val waiting = parts.find { it.json == null }
-                if (parts.any { it.failed }) item(key = "offline") { if (waiting == null) Offline() else Failed { parts.forEach { scope.launch { it.refresh(true) } } } }
-                else if (waiting != null) item(key = "loading") { Loading() }
-                if (waiting == null) content()
+        PullToRefreshBox(shelf.loading && shelf.rows != null, { scope.launch { desk.load(col, true) } }, Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val rows = shelf.rows
+                if (shelf.failed) item(key = "offline") { if (rows != null) Offline() else Failed { scope.launch { desk.load(col, true) } } } else if (rows == null) item(key = "loading") { Loading() }
+                if (rows != null) content(rows)
             }
         }
     }
@@ -138,7 +137,7 @@ fun Page(repo: Repo, title: String? = null, back: (() -> Unit)? = null, actions:
 fun Loading() = Box(Modifier.fillMaxWidth().padding(60.dp), Alignment.Center) { CircularProgressIndicator(strokeWidth = 3.dp) }
 @Composable
 private fun Offline() = Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
-    Row(Modifier.fillMaxWidth().padding(14.dp, 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icon(Icons.Rounded.CloudOff, null, Modifier.size(19.dp), tones.soft); Text(t("ইন্টারনেট নেই। আগের জমা তথ্য দেখাচ্ছে।", "No internet. Showing the last saved copy."), color = tones.soft, style = MaterialTheme.typography.bodySmall) }
+    Row(Modifier.fillMaxWidth().padding(14.dp, 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icon(Icons.Rounded.CloudOff, null, Modifier.size(19.dp), tones.soft); Text(t("ইন্টারনেট নেই। আগের তালিকা দেখাচ্ছে।", "No internet. Showing the earlier list."), color = tones.soft, style = MaterialTheme.typography.bodySmall) }
 }
 @Composable
 fun Failed(retry: () -> Unit) = Column(Modifier.fillMaxWidth().padding(24.dp, 48.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
@@ -172,36 +171,6 @@ fun DateBox(iso: String) = Column(Modifier.width(54.dp).clip(RoundedCornerShape(
 }
 @Composable
 fun Picture(url: String, modifier: Modifier = Modifier, label: String? = null, scale: ContentScale = ContentScale.Crop) = AsyncImage(url, label, modifier.background(tones.tile), contentScale = scale)
-/** A portrait in a doorway, or the first letter of the name. */
-@Composable
-fun Portrait(url: String, name: String, width: Dp) = Box(Modifier.size(width, width * 1.18f).clip(Doorway).background(tones.tile), Alignment.Center) {
-    Text(name.take(1), color = tones.soft, fontFamily = Tiro, fontSize = (width.value * .36f).sp)
-    if (url.isNotEmpty()) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-}
-@Composable
-fun Fact(label: String, value: String, onClick: (() -> Unit)? = null) { if (value.isNotBlank()) Row((if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).fillMaxWidth().heightIn(min = if (onClick != null) 48.dp else 0.dp).padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Text(label, Modifier.weight(.38f), tones.soft, style = MaterialTheme.typography.bodyMedium)
-    Text(value, Modifier.weight(.62f), if (onClick != null) MaterialTheme.colorScheme.secondary else Color.Unspecified, style = MaterialTheme.typography.titleSmall)
-} }
-
-/** Formatted text with working links. */
-@Composable
-fun Rich(text: String) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    val link = TextLinkStyles(SpanStyle(MaterialTheme.colorScheme.secondary, textDecoration = TextDecoration.Underline))
-    fun line(l: String) = buildAnnotatedString { pieces(l).forEach { p ->
-        withStyle(SpanStyle(fontWeight = if (p.bold) FontWeight.SemiBold else null)) { if (p.href.isEmpty()) append(p.text) else withLink(LinkAnnotation.Url(p.href, link)) { append(p.text) } }
-    } }
-    blocks(text).forEach { b ->
-        if (b.list) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { b.lines.forEach { Row { Text("•", Modifier.width(18.dp), MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyLarge); Text(line(item(it)), style = MaterialTheme.typography.bodyLarge) } } }
-        else Text(buildAnnotatedString { b.lines.forEachIndexed { i, l -> if (i > 0) append("\n"); append(line(l)) } }, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-@Composable
-fun EventRow(e: Doc) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-    DateBox(e.s("date"))
-    Column(Modifier.weight(1f)) { Text(e.local("title"), style = MaterialTheme.typography.titleSmall); if (e.s("place").isNotEmpty()) Text(e.local("place"), color = tones.soft, style = MaterialTheme.typography.bodySmall) }
-    val d = Clock.daysUntil(e.s("date")); Tag(if (d == 0L) t("আজ", "Today") else t("${num(d)} দিন বাকি", "$d days left"), MaterialTheme.colorScheme.secondary)
-}
 @Composable
 fun Line(icon: ImageVector, title: String, note: String = "", end: ImageVector? = null, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(16.dp, 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
     Icon(icon, null, tint = MaterialTheme.colorScheme.secondary)
@@ -214,11 +183,3 @@ fun Gap(size: Dp) = Spacer(Modifier.size(size))
 /** Opens an address, phone number or map in whatever app the phone has for it. */
 fun Context.open(address: String, action: String = Intent.ACTION_VIEW) = try { startActivity(Intent(action, Uri.parse(address))) } catch (_: ActivityNotFoundException) { note(t("এটি খোলার মতো কোনো অ্যাপ ফোনে নেই।", "No app on this phone can open this.")) }
 fun Context.note(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
-fun Context.shareText(text: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-
-/** False in tests, where nothing may turn by itself. */
-val LocalMoving = androidx.compose.runtime.staticCompositionLocalOf { true }
-fun Modifier.layoutOutside(by: Dp) = this.then(Modifier.layout { m, c -> val e = by.roundToPx(); val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * e, maxWidth = c.maxWidth + 2 * e)); layout(c.maxWidth, p.height) { p.place(-e, 0) } })
-/** The time of day, looked at twice a minute. */
-@Composable
-fun rememberNow() = androidx.compose.runtime.produceState(Clock.time) { while (true) { kotlinx.coroutines.delay(30_000); value = Clock.time } }

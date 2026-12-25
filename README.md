@@ -73,19 +73,6 @@ npm run dev
 - নতুন পাতা যোগ করলে `vercel.json` ও `api/_site.js`-এও যোগ করুন।
 - নতুন ফরম বা বাইরের সেবা যোগ করলে `src/pages/Privacy.tsx` হালনাগাদ করুন।
 
-## অ্যান্ড্রয়েড অ্যাপ
-
-`android/` ফোল্ডারে (Kotlin, Jetpack Compose)। অ্যাপ সবার জন্য খোলা তথ্য নেয় ওয়েবসাইটের `/api/app` থেকে, যা কয়েক মিনিট জমা থাকে; তাই অনেকে ব্যবহার করলেও Firebase-এর দৈনিক ফ্রি সীমা শেষ হয় না। নোটিশ ৫ মিনিট পর্যন্ত, বাকি তথ্য ৩০ মিনিট পর্যন্ত দেরিতে দেখাতে পারে। লগইন, ফলাফল ও ভর্তির আবেদন সরাসরি Firebase-এ যায়, একই `firestore.rules` মেনে।
-
-```bash
-cd android
-./gradlew :app:assembleTrial        # পরীক্ষার APK: app/build/outputs/apk/trial/
-./gradlew :app:testDebugUnitTest    # পরীক্ষা; প্রতিটি পর্দার ছবি app/build/shots/ এ
-(cd .. && node android/fixtures.mjs) # নমুনা তথ্য বদলালে
-```
-
-Android SDK 37 ও JDK 21 লাগে। Firebase emulator চালু রেখে `EMULATOR=1` দিলে আসল rules-এর সঙ্গে লগইন ও আবেদনও পরীক্ষা হয়। আসল APK-র স্বাক্ষরের চাবি (`.jks`) কখনো এই রিপোজিটরিতে রাখবেন না।
-
 ## জানা দরকার
 
 - **ফি:** সাইটে কোনো লেনদেন হয় না। শিক্ষার্থী শুধু বকেয়া/পরিশোধিত দেখে; টাকা অফিসে জমা হলে এডমিন "পরিশোধিত" চিহ্ন দেন।
@@ -99,3 +86,11 @@ Android SDK 37 ও JDK 21 লাগে। Firebase emulator চালু রে�
 `npm run test:api` শেয়ার প্রিভিউ ও sitemap পরীক্ষা করে।
 
 `npm run test:rules` Firestore-এর নিরাপত্তা rules পরীক্ষা করে (Java 21 লাগে)।
+
+## এডমিন অ্যাপ (Android)
+
+`android/` ফোল্ডারে নেটিভ Kotlin অ্যাপ, শুধু এডমিনদের জন্য: নোটিশ, হোম স্লাইডার, গ্যালারি, ভিডিও, সংবাদ ও কলেজ প্যাড। লগইন ওয়েবসাইটের এডমিন প্যানেলের একই ইমেইল ও পাসওয়ার্ড দিয়ে, আর কে কী পারবে তা `firestore.rules` ঠিক করে।
+
+- চালানো: `cd android && ./gradlew :app:testDebugUnitTest :app:assembleTrial`
+- ফেসবুক: `api/facebook.js`, Vercel-এ `FB_PAGE_TOKEN` ও `FB_PAGE_ID` বসালে চালু হয়। টোকেন ফোনে যায় না।
+- `src/admin/schema.ts`-এর ঘর বদলালে `android/app/src/main/kotlin/com/hkadc/app/data/Kinds.kt`-ও বদলাতে হবে।

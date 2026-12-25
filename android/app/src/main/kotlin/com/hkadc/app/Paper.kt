@@ -1,6 +1,7 @@
 package com.hkadc.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -44,21 +45,22 @@ class Papers(private val app: App) {
 
     /** The notice on the college's letterhead. An approved one is made of the finished, signed pages. */
     suspend fun letter(n: Doc): File {
-        val signed = n.strings("signed"); val s = Doc(app.repo.rest.json?.optJSONObject("settings") ?: org.json.JSONObject())
-        val file = named(n.s("title"), if (signed.isEmpty()) "${n.id}${(n.json.toString() + s.json).hashCode()}" else signed.first(), "pdf")
+        val signed = n.strings("signed"); val file = named(n.s("title"), if (signed.isEmpty()) "${n.id}${(n.json.toString() + app.desk.settings().json).hashCode()}" else signed.first(), "pdf")
         if (file.length() > 0) return file
-        if (signed.isNotEmpty()) {
-            val pages = signed.map { photo(it, "letters") }
-            return withContext(Dispatchers.Default) { store(file) { out -> pictures(pages.map(::bytes), out) } }
-        }
-        val paper = s.s("padPaper").takeIf { s.s("padStyle") == "own" && it.isNotEmpty() }?.let { if (it.startsWith("data:")) it else photo(it) }
-        val logo = s.s("logo").takeIf { it.startsWith("/api/") }?.let { runCatching { app.fetch(app.repo.picture(it)) }.getOrNull() }
-        return withContext(Dispatchers.Default) {
-            val sheet = paper?.let { picture(bytes(it)) }
-            val mark = logo?.let(::picture) ?: ResourcesCompat.getDrawable(app.resources, R.drawable.logo, null)!!
-            val pad = Pad(app, n, s, app.repo.site, mark, sheet)
-            store(file) { out -> pages(pad.pages, out) { canvas, i -> pad.draw(canvas, i) } }
-        }
+        if (signed.isNotEmpty()) { val list = signed.map { photo(it, "letters") }; return withContext(Dispatchers.Default) { store(file) { out -> pictures(list.map(::bytes), out) } } }
+        val pad = pad(n)
+        return withContext(Dispatchers.Default) { store(file) { out -> pages(pad.pages, out) { canvas, i -> pad.draw(canvas, i) } } }
+    }
+    /** The same pages as pictures, for the Facebook post. */
+    suspend fun sheets(n: Doc): List<String> {
+        val signed = n.strings("signed"); if (signed.isNotEmpty()) return signed.take(4).map { photo(it, "letters") }
+        val pad = pad(n)
+        return withContext(Dispatchers.Default) { List(minOf(4, pad.pages)) { i -> val b = Bitmap.createBitmap(1190, 1684, Bitmap.Config.ARGB_8888); pad.draw(Canvas(b).apply { scale(2f, 2f) }, i); Media.jpeg(b, 82).also { b.recycle() } } }
+    }
+    private suspend fun pad(n: Doc): Pad {
+        val s = app.desk.settings()
+        val paper = s.s("padPaper").takeIf { s.s("padStyle") == "own" && it.isNotEmpty() }?.let { photo(it) }
+        return withContext(Dispatchers.Default) { Pad(app, n, s, app.desk.site, s.s("logo").takeIf { it.startsWith("data:") }?.let { picture(bytes(it)) } ?: ResourcesCompat.getDrawable(app.resources, R.drawable.logo, null)!!, paper?.let { picture(bytes(it)) }) }
     }
     private fun picture(data: ByteArray): Drawable? = BitmapFactory.decodeByteArray(data, 0, data.size)?.toDrawable(app.resources)
     private fun pictures(list: List<ByteArray>, out: File) = pages(list.size, out) { canvas, i ->
@@ -84,7 +86,7 @@ internal class Pad(context: Context, val n: Doc, val s: Doc, site: String, val l
     private val style = s.s("padStyle").let { if (it == "own" && sheet == null || it.isEmpty()) "formal" else it }
     private val own = style == "own"
     private val name = s.s("name").ifEmpty { "হাজী কেরামত আলী ডিগ্রী কলেজ" }
-    private val host = site.substringAfter("://"); private val link = "$site/notices/${n.id}"
+    private val host = site.substringAfter("://"); private val link = if (n.id.isEmpty()) "" else "$site/notices/${n.id}"
     private val facts = listOfNotNull(real(s.s("established")).ifEmpty { null }?.let { "স্থাপিত: ${bnNum(it)}" }, real(s.s("eiin")).ifEmpty { null }?.let { "EIIN: ${bnNum(it)}" }).joinToString("   |   ")
     private val reach = listOfNotNull(real(s.s("phone")).ifEmpty { null }?.let { "ফোন: $it" }, real(s.s("email")).ifEmpty { null }, host).joinToString("   |   ")
     private val floor = if (own) h * (1 - (if (s.json.has("padBottom")) s.n("padBottom").toFloat() else 8f) / 100) - 20 else h - 190
@@ -168,7 +170,7 @@ internal class Pad(context: Context, val n: Doc, val s: Doc, site: String, val l
         val width = w - side * 2
         page(); font(hind, 27f, ink)
         n.s("memo").let { if (it.isNotEmpty()) text("স্মারক নং: $it", side, y) }; text("তারিখ: ${bnDate(n.s("date"))}", right, y, Paint.Align.RIGHT); y += 92
-        val urgent = n.b("urgent"); val head = if (urgent) "জরুরি নোটিশ" else "নোটিশ"
+        val urgent = n.b("urgent"); val head = (if (urgent) "জরুরি " else "") + n.s("head").ifEmpty { "নোটিশ" }
         font(tiro, 48f); center(head, y, if (urgent) 0xFFA3231F.toInt() else navy); val half = pen.measureText(head) / 2 + 14; c.drawRect(w / 2 - half, y + 20, w / 2 + half, y + 23, pen); y += 92
         font(bold, 31f, ink); val label = "বিষয়: "; val gap = pen.measureText(label) + 8
         wrap(n.s("title"), width - gap).forEachIndexed { i, l -> if (i == 0) text(label, side, y); write(Line(l.words, true, l.indent), side + gap, width - gap); y += 48 }
@@ -181,11 +183,14 @@ internal class Pad(context: Context, val n: Doc, val s: Doc, site: String, val l
         if (y + 330 > floor + 60) page() // the closing never stands without room for all of it
         y += 180; val mid = right - 170
         font(hind, 25f, soft); text("কলেজ কর্তৃপক্ষ", mid, y + 34, Paint.Align.CENTER); fit(name, hind, 25f, 380f); text(name, mid, y + 68, Paint.Align.CENTER)
-        // Anyone holding a printed copy can check it against the website.
+        if (link.isNotEmpty()) code()
+        sheets.last().endRecording()
+    }
+    /** Anyone holding a printed copy can check it against the website. Only for notices that are there. */
+    private fun code() {
         val code = QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)); val cell = (128 / code.width).toFloat(); val top = y - 30
         box(side - 12, top - 12, cell * code.width + 24, cell * code.width + 24, white); for (r in 0 until code.width) for (k in 0 until code.width) if (code.get(k, r)) box(side + k * cell, top + r * cell, cell, cell, 0xFF000000.toInt())
         font(hind, 21f, soft); listOf("স্ক্যান করে ওয়েবসাইটে", "আসল নোটিশটি মিলিয়ে নিন").forEachIndexed { i, l -> text(l, side + cell * code.width + 22, top + 50 + i * 30) }
-        sheets.last().endRecording()
     }
     /** One finished page. The foot comes last, when the number of pages is known. */
     fun draw(canvas: Canvas, i: Int) {

@@ -1,114 +1,91 @@
 package com.hkadc.app.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hkadc.app.App
-import com.hkadc.app.data.Prefs
-import com.hkadc.app.data.num
+import com.hkadc.app.data.Doc
+import com.hkadc.app.data.KINDS
+import com.hkadc.app.data.explain
 import com.hkadc.app.data.t
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+
+/** A question before something that cannot be taken back. */
+class Question(val title: String, val text: String, val yes: String, val act: () -> Unit)
 
 /** What every screen may ask for: the data, another screen, or something shown over everything. */
 class Ui(val app: App, val nav: NavHostController) {
-    val repo get() = app.repo
+    val desk get() = app.desk
     val cloud get() = app.cloud
     var photos by mutableStateOf<Pair<List<String>, Int>?>(null)
     var paper by mutableStateOf<Paper?>(null)
+    var question by mutableStateOf<Question?>(null)
+    /** Something the person must know, until they say OK. */
+    var message by mutableStateOf("")
+    var busy by mutableStateOf(false); private set
+    /** What a new item starts with, when it comes from the letterhead or from the page. */
+    var start: JSONObject? = null
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
-    fun tab(route: String) = nav.navigate(route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
+    /** Work that finishes even when the screen is turned or left. One at a time. */
+    fun run(work: suspend () -> Unit) {
+        if (busy) return
+        busy = true; desk.step = t("অপেক্ষা করুন…", "Please wait…")
+        app.scope.launch { try { work() } catch (e: CancellationException) { throw e } catch (e: com.hkadc.app.Refused) { message = e.why } catch (e: IOException) { message = explain(e) } finally { busy = false; desk.step = "" } }
+    }
+    /** Sends one item to the page. The site already has it, so a failure here is said, not undone. */
+    suspend fun post(col: String, d: Doc): Boolean = try {
+        val pages = if (col == "notices" && d.b("share") && d.b("pad", true) && d.s("body").isNotBlank()) app.papers.sheets(d) else emptyList()
+        val state = desk.post(col, d.id, pages)
+        app.note(when (state) { "planned" -> t("ফেসবুকে নির্ধারিত দিনে যাবে।", "It will be on Facebook on its date."); "posted" -> t("ফেসবুক পেজেও দেওয়া হয়েছে।", "Also on the Facebook page."); "theirs" -> t("ভিডিওটি ফেসবুকেই আছে।", "It is on Facebook already."); else -> t("হয়ে গেছে।", "Done.") }); true
+    } catch (e: IOException) { message = t("ওয়েবসাইটে আছে, কিন্তু ফেসবুকে যায়নি। ", "It is on the website but not on Facebook. ") + explain(e); false }
 }
 /** A file to read: a PDF, or one picture. */
 class Paper(val title: String, val image: Boolean = false, val load: suspend () -> File)
 
 @Composable
 fun Root(app: App, start: String = "home") {
-    val nav = rememberNavController()
-    val ui = remember { Ui(app, nav) }
-    val at = nav.currentBackStackEntryAsState().value?.destination?.route ?: start
-    LaunchedEffect(Unit) { app.repo.refresh() }
+    val nav = rememberNavController(); val ui = remember { Ui(app, nav) }
+    val signedIn = app.cloud.me != null
+    LaunchedEffect(signedIn) { if (signedIn) { launch { runCatching { app.cloud.check() } }; app.desk.askPage(); if (app.desk.page.state == "on") try { app.desk.lookForDue() } catch (_: IOException) {} } }
     CollegeTheme {
-        val unread = app.repo.current.count { it.isNew && it.id !in Prefs.read }
-        val tabs = listOf(
-            Triple("home", t("হোম", "Home"), Icons.Rounded.Home to Icons.Outlined.Home), Triple("notices", t("নোটিশ", "Notices"), Icons.Rounded.Campaign to Icons.Outlined.Campaign), Triple("routine", t("রুটিন", "Routine"), Icons.Rounded.CalendarMonth to Icons.Outlined.CalendarMonth),
-            Triple("mine", t("আমার", "My page"), Icons.Rounded.Person to Icons.Outlined.Person), Triple("more", t("আরও", "More"), Icons.Rounded.Menu to Icons.Outlined.Menu),
-        )
-        Scaffold(contentWindowInsets = WindowInsets.navigationBars, bottomBar = {
-            if (tabs.any { it.first == at }) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                tabs.forEach { (route, label, icons) -> NavigationBarItem(at == route, { ui.tab(route) }, label = { Text(label, maxLines = 1) }, icon = {
-                    BadgedBox({ if (route == "notices" && unread > 0) Badge { Text(num(unread)) } }) { Icon(if (at == route) icons.first else icons.second, null) }
-                }) }
-            }
-        }) { inset: PaddingValues ->
-            NavHost(nav, start, Modifier.padding(inset).consumeWindowInsets(inset).imePadding(), enterTransition = { fadeIn() + slideInHorizontally { it / 10 } }, exitTransition = { fadeOut() }, popEnterTransition = { fadeIn() }, popExitTransition = { fadeOut() }) {
+        Scaffold(contentWindowInsets = WindowInsets.navigationBars) { inset ->
+            val space = Modifier.padding(inset).consumeWindowInsets(inset).imePadding()
+            if (!signedIn) Box(space) { Login(ui) }
+            else NavHost(nav, start, space, enterTransition = { fadeIn() + slideInHorizontally { it / 10 } }, exitTransition = { fadeOut() }, popEnterTransition = { fadeIn() }, popExitTransition = { fadeOut() }) {
                 composable("home") { Home(ui) }
-                composable("notices") { Notices(ui) }
-                composable("routine") { Routine(ui) }
-                composable("mine") { Mine(ui) }
-                composable("more") { More(ui) }
-                fun one(route: String, screen: @Composable (String) -> Unit) = composable("$route/{key}") { screen(Uri.decode(it.arguments?.getString("key").orEmpty())) }
-                one("notice") { NoticeView(ui, it) }
-                one("story") { StoryView(ui, it) }
-                one("people") { People(ui, it) }
-                one("person") { PersonView(ui, it) }
-                one("files") { Files(ui, it) }
-                one("album") { AlbumView(ui, it) }
-                one("page") { PageView(ui, it) }
-                composable("news") { News(ui) }
-                composable("courses") { Courses(ui) }
-                composable("gallery") { Gallery(ui) }
-                composable("videos") { Videos(ui) }
-                composable("principal") { Principal(ui) }
-                composable("contact") { Contact(ui) }
-                composable("admission") { Admission(ui) }
                 composable("settings") { Choices(ui) }
+                composable("pad") { PadScreen(ui) }
+                composable("facebook") { Facebook(ui) }
+                composable("list/{col}") { s -> KINDS[s.arguments?.getString("col")]?.let { Items(ui, it) } }
+                composable("edit/{col}/{id}") { s -> KINDS[s.arguments?.getString("col")]?.let { Edit(ui, it, Uri.decode(s.arguments?.getString("id").orEmpty())) } }
+                composable("album/{id}") { s -> Album(ui, Uri.decode(s.arguments?.getString("id").orEmpty())) }
             }
         }
-        Box(Modifier.fillMaxSize()) {
-            ui.photos?.let { (list, first) -> PhotoViewer(list, first) { ui.photos = null } }
-            ui.paper?.let { PaperViewer(it) { ui.paper = null } }
-        }
+        ui.photos?.let { (list, first) -> PhotoViewer(list, first) { ui.photos = null } }
+        ui.paper?.let { PaperViewer(it) { ui.paper = null } }
+        if (ui.busy) { BackHandler {}; Box(Modifier.fillMaxSize().background(Color(0x99050B14)).pointerInput(Unit) { detectTapGestures {} }, Alignment.Center) { Surface(shape = MaterialTheme.shapes.large) { Row(Modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp); Text(app.desk.step) } } } }
+        ui.question?.let { q -> AlertDialog({ ui.question = null }, { TextButton({ ui.question = null; q.act() }) { Text(q.yes, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ ui.question = null }) { Text(t("না, থাক", "No")) } }, title = { Text(q.title, style = MaterialTheme.typography.titleLarge) }, text = { Text(q.text) }) }
+        if (ui.message.isNotEmpty()) AlertDialog({ ui.message = "" }, { TextButton({ ui.message = "" }) { Text(t("ঠিক আছে", "OK")) } }, text = { Text(ui.message, style = MaterialTheme.typography.bodyLarge) })
     }
 }

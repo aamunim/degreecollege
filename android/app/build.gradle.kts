@@ -10,12 +10,14 @@ android {
         applicationId = "com.hkadc.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Another site (-Psite=http://10.0.2.2:4190) is for trying the app on an emulator.
         manifestPlaceholders["plain"] = providers.gradleProperty("site").getOrElse("").startsWith("http://")
         // Public web config, the same as on the website: access is controlled by firestore.rules.
         buildConfigField("String", "SITE", "\"${providers.gradleProperty("site").getOrElse("https://degreecollege.vercel.app")}\"")
+        // Firebase emulators in place of the real login and database (-Pfire=http://10.0.2.2); never set for a release.
+        buildConfigField("String", "FIRE", "\"${providers.gradleProperty("fire").getOrElse("")}\"")
         buildConfigField("String", "API_KEY", "\"AIzaSyDebn2OWGgdzxYnPzHcYXjf2FIYK5vdMCI\"")
         buildConfigField("String", "PROJECT", "\"hkadc-c7210\"")
     }

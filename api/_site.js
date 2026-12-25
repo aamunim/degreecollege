@@ -77,14 +77,6 @@ export async function all(col, fields) {
   } while (next && rows.length < 20000);
   return rows;
 }
-/** The newest by date; what has no date is left out. */
-export const latest = async (col, n) => ((await read(col, [], `&orderBy=${encodeURIComponent('date desc')}&pageSize=${n}`))?.documents ?? []).map(row);
-export async function where(col, field, text) {
-  const r = await fetch(`${DOCS}:runQuery`, { method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ structuredQuery: {
-    from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: text } } } } }) });
-  if (!r.ok) throw new Error(`firestore ${r.status}`);
-  return (await r.json()).filter((x) => x.document).map((x) => row(x.document));
-}
 /** Pictures are kept as data URLs. Drawn samples (SVG) cannot be used in a share preview. */
 export const picture = (data = '') => /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(data);
 /** Where each kind of item keeps its text and picture. */

@@ -35,6 +35,3 @@ fun sizeText(bytes: Long) = if (bytes < 1_000_000) "${num(maxOf(1, bytes / 1024)
 
 /** Sample details from the first day, which must not appear as facts. */
 fun real(v: String) = if (Regex("X{3,}|নমুনা|@example\\.").containsMatchIn(v)) "" else v.trim()
-fun dialable(raw: String) = en(raw).replace(Regex("[\\s()-]"), "").takeIf { Regex("^\\+?\\d{6,15}$").matches(it) }.orEmpty()
-/** WhatsApp needs the country code without a plus. */
-fun whatsapp(raw: String) = dialable(raw).removePrefix("+").removePrefix("00").let { if (it.isEmpty()) "" else "https://wa.me/${if (it.startsWith("0")) "88$it" else it}" }
