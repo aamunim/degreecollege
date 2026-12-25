@@ -33,6 +33,7 @@ button { cursor: pointer; }
 .demo { background: var(--gold); color: #2b2000; text-align: center; padding: 4px 16px; font-size: .88rem; }
 
 .topline { background: var(--navy-deep); color: #dbe8f3; font-size: .9rem; } .topline .wrap { display: flex; align-items: center; gap: 22px; min-height: 38px; } .topline a { display: inline-flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; padding: 6px 0; } .topline a:hover { text-decoration: underline; } .controls { display: flex; gap: 4px; } .controls button { min-width: 38px; height: 38px; padding: 0 9px; border: 0; background: none; color: #fff; display: grid; place-items: center; font-weight: 600; white-space: nowrap; border-radius: 6px; } .controls button:hover:not(:disabled) { background: var(--navy); } .controls button:disabled { opacity: .4; cursor: default; } .controls .bigger { font-size: 1.15em; } .topline-contact { display: flex; gap: 22px; margin-left: auto; }
+.alert-bar { background: #a3231f; color: #fff; text-align: center; padding: 9px 16px; } .alert-bar b { background: #fff; color: #a3231f; border-radius: 4px; padding: 1px 10px; margin-right: 6px; }
 .masthead { background: var(--surface); } .masthead .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 0; }
 .brand { display: flex; align-items: center; gap: 18px; text-decoration: none; }
 .brand strong, .brand em, .brand small { display: block; }
@@ -93,7 +94,7 @@ button { cursor: pointer; }
 .contact-lines a, .contact-lines span { display: flex !important; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
 
 .page-title { background: var(--pale); padding-top: 40px; } .page-title h1 { color: var(--heading); font-size: clamp(1.7rem, 4.4vw, 2.7rem); padding-bottom: 22px; } .page-title .arcade { fill: var(--page); }
-.page-body { padding: 32px 0 64px; min-height: 45vh; } .page-body h2, .admin h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.page-body { padding: 32px 0 64px; min-height: 45vh; } .page-body h2 { font-size: 1.3rem; margin-bottom: 12px; }
 .prose { max-width: 720px; } .prose p { white-space: pre-line; margin-bottom: 18px; } .prose img { margin-bottom: 18px; } .prose .side { float: right; width: 210px; margin-left: 24px; }
 .stack { display: grid; gap: 24px; min-width: 0; } .stack > * { min-width: 0; }
 .box { border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 20px; min-width: 0; } .narrow { max-width: 440px; margin: auto; display: grid; gap: 14px; }
@@ -108,21 +109,11 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 .radio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .radio input { width: 20px; height: 20px; }
 .error { color: var(--bad); font-weight: 600; margin: 8px 0; } .ok { color: var(--good); font-weight: 600; margin: 8px 0; }
 .hint { background: #fff6df; color: #3d2f08; padding: 10px 14px; font-size: .95rem; }
-.preview, .picked img { width: 110px; } .picked { display: flex; gap: 12px; align-items: center; }
+.preview { width: 110px; }
 .success { text-align: center; } .success > * + * { margin-top: 12px; } .code { font: 700 2rem/1.4 ui-monospace, monospace; letter-spacing: .12em; color: var(--heading); }
 .tag { display: inline-block; padding: 2px 10px; border-radius: 3px; font-size: .92rem; font-weight: 600; } .pending { background: #fff0c9; color: #6b4a00; } .approved { background: #d8f0e2; color: #135433; } .rejected { background: #fbdfe1; color: #8f1a25; }
 .profile { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; margin-bottom: 28px; } .profile .btn { margin-left: auto; }
 .fees { display: grid; gap: 12px; } .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; } .row > :first-child { flex: 1; } .row small { display: block; } .row + .scroll { margin-top: 14px; }
-
-.admin { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; background: var(--tint); }
-.admin > aside { background: var(--navy); color: #fff; } .admin-top { padding: 18px 20px; font: 700 1.25rem var(--display); } .admin-top button { display: none; }
-.admin nav a, .admin nav button { display: block; width: 100%; text-align: left; padding: 8px 20px; border: 0; background: none; color: #fff; text-decoration: none; } .admin nav a:hover, .admin nav button:hover, .admin nav .active { background: var(--navy-deep); } .admin nav .active { box-shadow: inset 4px 0 var(--gold); }
-.admin nav h2 { font-size: .92rem; font-weight: 500; opacity: .75; padding: 16px 20px 4px; margin: 0; }
-.admin > main { padding: 28px; min-width: 0; } .admin h1 { font-size: 1.6rem; color: var(--heading); margin-bottom: 18px; } .admin .hint { margin-bottom: 18px; } .admin main > .muted, .admin main > .box { margin-bottom: 18px; }
-.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; } .bar h1 { flex: 1; margin: 0; } .bar input { width: 220px !important; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; } .tiles a { background: var(--surface); border: 1px solid var(--line); padding: 18px; text-decoration: none; } .tiles b { display: block; font: 700 2.2rem/1.3 var(--display); }
-.thumb { width: 90px; display: block; } .tools { white-space: nowrap; } .tools button + button { margin-left: 14px; }
-.application { display: flex; gap: 20px; } .application > img { width: 120px; align-self: start; } .application > div { flex: 1; } .application dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 12px 0 16px; } dt { color: var(--muted); font-size: .88rem; }
 
 @media (hover: hover) and (min-width: 1000px) { .nav li:hover > ul { display: block; } }
 @media (max-width: 999px) {
@@ -134,27 +125,24 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
   .topline-contact { display: none; } .hero > button { top: auto; bottom: 66px; width: 42px; height: 42px; } .topline .wrap { justify-content: space-between; }
 }
 @media (max-width: 760px) {
-  .three, .fields, .application dl, .news-grid, .apply ol { grid-template-columns: minmax(0, 1fr); } .cards.four { gap: 28px 18px; }
+  .three, .fields, .news-grid, .apply ol { grid-template-columns: minmax(0, 1fr); } .cards.four { gap: 28px 18px; }
   .masthead .btn { display: none; } .masthead .wrap { padding: 12px 0; } .brand { gap: 12px; } .brand .logo { width: 50px; height: 50px; } .brand strong { font-size: clamp(1.15rem, 5.6vw, 1.7rem); } .brand em { font-size: .92rem; } .brand small { font-size: .82rem; }
   .views { flex-direction: column; min-width: 34px; gap: 0; justify-content: center; line-height: 1.3; } .prose .views { flex-direction: row; gap: 5px; }
   .section, .apply { padding: 48px 0; } .front { padding: 44px 0 52px; } .services a { font-size: .95rem; } .notices a { gap: 12px; padding: 12px 14px; } .lead-notice { padding: 18px 14px; gap: 14px; } .lead-notice strong { font-size: 1.28rem; }
   .doors { padding-top: 48px; } .door-row { gap: 10px; } .door { min-height: 218px; padding: 66px 10px 20px; box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 6px #d8c79f; } .door strong { font-size: clamp(1.08rem, 5vw, 1.5rem); } .door p { display: none; } .door span { margin-top: auto; padding-top: 12px; font-size: .92rem; gap: 3px; } .apply li { display: grid; grid-template-columns: 48px 1fr; } .apply li::before { grid-row: span 2; line-height: 1; }
   .news-grid .news:first-child img { flex: none; } .news-grid .news:not(:first-child) img { min-height: 170px; } .news-grid .news:first-child h3 { font-size: 1.5rem; }
   .mosaic { grid-template-columns: 1fr 1fr; grid-auto-rows: 150px; } .mosaic a:first-child { grid-column: 1 / -1; }
-  .prose .side { float: none; margin-left: 0; } .application { flex-direction: column; }
-  .admin { display: block; } .admin-top { display: flex; justify-content: space-between; align-items: center; } .admin-top button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: #fff; } .admin nav { display: none; padding-bottom: 12px; } .admin nav.open { display: block; } .admin > main { padding: 18px 16px; }
+  .prose .side { float: none; margin-left: 0; } 
 }
 @media (max-width: 560px) { .topline-date { display: none; } .topline .wrap { gap: 8px; } .topline { font-size: 16px; } .topline .controls button { padding: 0 8px; } }
 @media print { .nav, .footer, .demo, .btn, .topline, .floating { display: none !important; } }
 .narrow .btn, .two-col .btn { justify-self: start; }
-.upload { position: relative; } .upload input { position: absolute; inset: 0; width: 100% !important; opacity: 0; cursor: pointer; } .upload:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
 main:focus { outline: none; }
 :root[data-theme=dark] .btn:not(.gold, .plain) { background: #2a62a3; border-color: #2a62a3; } :root[data-theme=dark] .btn:not(.gold, .plain):hover { background: #3673b9; }
 :root[data-theme=dark] .btn.plain { border-color: var(--heading); } :root[data-theme=dark] .hero > img { filter: brightness(.82); } :root[data-theme=dark] :is(.arch, .news, .mosaic, .photos) img { filter: brightness(.9); }
 :root[data-theme=dark] .door { box-shadow: inset 0 0 0 9px var(--page), inset 0 0 0 11px #d8c79f; } :root[data-theme=dark] .services a:hover { color: #fff; }
 .floating { position: fixed; z-index: 9; right: 16px; bottom: 16px; display: grid; gap: 12px; } .floating > * { width: 54px; height: 54px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; color: #fff; padding: 0; box-shadow: 0 6px 18px #0a214059; } .floating .chat { background: #128c4b; } .floating .call { background: #1f5fa8; } .floating > :hover { filter: brightness(1.15); }
 .footer { padding-bottom: 12px; }
-.english { margin-bottom: 18px; border-top: 1px solid var(--line); padding-top: 14px; } .english summary { font-weight: 600; cursor: pointer; padding: 6px 0; } .english .fields { margin-top: 12px; }
 @media (max-width: 760px) { :root[data-theme=dark] .door { box-shadow: inset 0 0 0 5px var(--page), inset 0 0 0 6px #d8c79f; } .copyright { padding-right: 76px; } }
 :root:lang(en) .apply li::before { content: counter(s); }
 @media (max-width: 760px) {

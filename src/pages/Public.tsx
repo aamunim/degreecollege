@@ -48,7 +48,7 @@ function Article({ col, back }: { col: 'notices' | 'news'; back: string }) {
   return (
     <PageFrame title={local(data, 'title')}>
       <article className="prose"><p className="muted">{fmtDate(data.date)}{'category' in data && <> · {tr(data.category)} <Views n={(data.views ?? 0) + (justCounted ? 1 : 0)} /></>}</p>
-        {'image' in data && data.image && <img src={data.image} alt="" />}<p>{local(data, 'body')}</p></article>
+        {'image' in data && data.image && <img src={data.image} alt="" />}<p>{local(data, 'body')}</p>{'url' in data && data.url && <p><a className="btn" href={data.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {t('সংযুক্ত ফাইল দেখুন')}</a></p>}</article>
       <p className="actions"><Link className="btn" to={back}><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link><button className="btn plain" onClick={() => window.print()}>{t('প্রিন্ট করুন')}</button></p>
     </PageFrame>
   );

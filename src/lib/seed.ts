@@ -79,6 +79,11 @@ export const seed = {
   // Example counts are for the demo only; a real site starts from zero.
   notices: starter.notices.map((n, i) => ({ ...n, views: [128, 94, 156, 73, 210, 187][i] })),
   files: [],
+  admins: [
+    { id: 'admin', name: 'প্রধান এডমিন', email: 'admin@example.com', designation: 'অফিস প্রধান', phone: '', photo: '', role: 'owner', active: true },
+    { id: 'helper', name: 'নমুনা সহকারী', email: 'helper@example.com', designation: 'অফিস সহকারী', phone: '', photo: '', role: 'editor', areas: ['website'], active: true },
+  ],
+  activity: [],
   students: [{ id: 's1', name: 'নমুনা শিক্ষার্থী', roll: '1001', program: 'এইচএসসি', session: '2026-27', phone: '' }],
   results: [{
     id: 'x1', studentUid: 's1', exam: 'অর্ধ-বার্ষিক পরীক্ষা', year: '2026', gpa: '4.50',
@@ -95,6 +100,7 @@ export const seed = {
   photos: [], admissions: [], admissionStatus: [],
   logins: [
     { id: 'admin', password: 'admin1234', uid: 'admin', role: 'admin' },
+    { id: 'helper@example.com', password: 'demo1234', uid: 'helper', role: 'admin' },
     { id: '1001', password: 'demo1234', uid: 's1', role: 'student' },
   ],
 } satisfies { [C in keyof Collections]: Collections[C][] } & { logins: unknown };

@@ -19,7 +19,7 @@ function openStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 }
 const storage = openStorage();
 
-const KEY = 'college-demo-v5';
+const KEY = 'college-demo-v6';
 const SESSION = 'college-demo-session';
 const load = (): Data => JSON.parse(storage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
 const mutate = (fn: (d: Data) => void) => {
@@ -43,6 +43,7 @@ export const demoStore: Store = {
     if (sort) rows.sort((a, b) => String(a[sort[0]]).localeCompare(String(b[sort[0]]), 'en', { numeric: true }) * (sort[1] === 'desc' ? -1 : 1));
     return rows.slice(0, limit) as never;
   },
+  count: async (col, filter) => (await demoStore.list(col, filter)).length,
   async get(col, id) {
     return (load()[col].find((r) => r.id === id) ?? null) as never;
   },
@@ -58,7 +59,16 @@ export const demoStore: Store = {
   async remove(col, id) {
     mutate((d) => {
       d[col] = d[col].filter((r) => r.id !== id);
+      if (col === 'admins' || col === 'students') d.logins = d.logins.filter((l) => l.uid !== id);
     });
+  },
+  async saveMany(col, rows) {
+    mutate((d) => {
+      for (const { id = uid(), ...data } of rows) d[col] = [...d[col].filter((r) => r.id !== id), { ...d[col].find((r) => r.id === id), ...data, id } as Row];
+    });
+  },
+  async removeMany(col, ids) {
+    for (const id of ids) await demoStore.remove(col, id);
   },
   async apply(data) {
     const id = trackingCode();
@@ -82,9 +92,25 @@ export const demoStore: Store = {
       d.logins.push({ id: data.roll, password, uid: id, role: 'student' });
     });
   },
+  async addAdmin(data, password) {
+    const email = data.email!.trim().toLowerCase();
+    if (load().logins.some((l) => l.id === email)) throw new Error('already-admin');
+    mutate((d) => {
+      const id = uid();
+      d.admins.push({ ...data, email, id });
+      d.logins.push({ id: email, password, uid: id, role: 'admin' });
+    });
+  },
+  async changePassword(current, next) {
+    const me = session()?.uid;
+    if (!load().logins.some((l) => l.uid === me && l.password === current)) throw new Error('auth/invalid-credential');
+    mutate((d) => { d.logins = d.logins.map((l) => (l.uid === me ? { ...l, password: next } : l)); });
+  },
+  async sendReset() {},
   async login(id, password) {
     const found = load().logins.find((l) => l.id === id.trim() && l.password === password);
-    if (!found) throw new Error('bad login');
+    if (!found || load().admins.find((a) => a.id === found.uid)?.active === false) throw new Error('bad login');
+    if (found.role === 'admin') mutate((d) => patch(d, 'admins', found.uid, { lastLogin: new Date().toISOString() }));
     storage.setItem(SESSION, JSON.stringify({ uid: found.uid, role: found.role }));
     announce();
   },

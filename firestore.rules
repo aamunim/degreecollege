@@ -1,21 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // Admins are added by hand in the Firebase console: admins/{uid}.
+    // The first admin is added by hand in the Firebase console: admins/{uid}.
+    // A document without a role is an owner. Owners add the others from the admin panel.
+    function me() { return get(/databases/$(db)/documents/admins/$(request.auth.uid)).data; }
     function isAdmin() {
-      return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
+      return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid)) && me().get('active', true);
     }
+    function isOwner() { return isAdmin() && me().get('role', 'owner') == 'owner'; }
+    // Assistants work only in the areas they were given: website, admissions, students.
+    function can(area) { return isOwner() || (isAdmin() && area in me().get('areas', [])); }
     function owns(d) { return request.auth != null && d.studentUid == request.auth.uid; }
     function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
 
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner();
+      allow create: if isOwner() && request.resource.data.role in ['owner', 'editor'];
+      // Nobody can remove, suspend or re-role themselves, so one owner always remains.
+      allow update, delete: if isOwner() && uid != request.auth.uid;
+      allow update: if isAdmin() && uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'designation', 'photo', 'lastLogin', 'email']);
+    }
+
+    // Who changed what. Entries cannot be edited or written in someone else's name.
+    match /activity/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'action', 'text', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data.name, 100) && text(request.resource.data.text, 300)
+        && text(request.resource.data.action, 10) && text(request.resource.data.at, 40);
     }
 
     // Public website content
     match /{col}/{id} {
       allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'];
-      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && isAdmin();
+      allow write: if col == 'settings' && isOwner();
+      allow write: if col in ['notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && can('website');
     }
 
     // Any visitor may add exactly one to a notice's view count, and change nothing else.
@@ -26,17 +48,17 @@ service cloud.firestore {
 
     match /students/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
-      allow read, write: if isAdmin();
+      allow read, write: if can('students');
     }
 
     match /{col}/{id} {
-      allow read: if col in ['results', 'attendance', 'fees'] && (isAdmin() || owns(resource.data));
-      allow write: if col in ['results', 'attendance', 'fees'] && isAdmin();
+      allow read: if col in ['results', 'attendance', 'fees'] && (can('students') || owns(resource.data));
+      allow write: if col in ['results', 'attendance', 'fees'] && can('students');
     }
 
     // Anyone can apply. The full application is readable by admins only.
     match /admissions/{id} {
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if can('admissions');
       allow create: if id.size() == 10
         && request.resource.data.keys().hasOnly(['name', 'father', 'mother', 'birthDate', 'phone', 'address', 'program', 'group', 'sscRoll', 'sscBoard', 'sscYear', 'sscGpa', 'photo', 'status', 'createdAt'])
         && request.resource.data.status == 'pending'
@@ -60,7 +82,7 @@ service cloud.firestore {
     // Status only, no personal data; looked up with the 10-character tracking code.
     match /admissionStatus/{id} {
       allow get: if true;
-      allow list, update, delete: if isAdmin();
+      allow list, update, delete: if can('admissions');
       allow create: if request.resource.data.keys().hasOnly(['status'])
         && request.resource.data.status == 'pending'
         && existsAfter(/databases/$(db)/documents/admissions/$(id));

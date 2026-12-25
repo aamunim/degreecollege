@@ -33,11 +33,19 @@ export const STATUS = { pending: 'অপেক্ষমাণ', approved: 'অ�
 
 const cache = new Map<string, Promise<unknown>>();
 export const clearCache = () => cache.clear();
+const watchers = new Set<(col: string) => void>();
+/** Call after changing a collection: every list, count or document of it on screen loads again. */
+export function refresh(col: Col) {
+  for (const k of cache.keys()) if (k.startsWith(`${col}/`)) cache.delete(k);
+  watchers.forEach((w) => w(col));
+}
 
+/** An empty key loads nothing. */
 function useCached<T>(key: string, load: () => Promise<T>) {
   const [state, setState] = useState<{ key: string; data?: T; error?: boolean }>({ key });
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (!key) return;
     let live = true;
     if (!cache.has(key)) cache.set(key, load());
     (cache.get(key) as Promise<T>).then(
@@ -51,17 +59,23 @@ function useCached<T>(key: string, load: () => Promise<T>) {
       live = false;
     };
   }, [key, tick]);
-  const reload = useCallback(() => {
-    clearCache();
-    setTick((t) => t + 1);
-  }, []);
+  const col = key.split('/')[0];
+  useEffect(() => {
+    const watch = (changed: string) => { if (changed === col) setTick((t) => t + 1); };
+    watchers.add(watch);
+    return () => { watchers.delete(watch); };
+  }, [col]);
+  const reload = useCallback(() => refresh(col as Col), [col]);
   const current = state.key === key ? state : { data: undefined, error: undefined };
   return { data: current.data, error: current.error, reload };
 }
-export const useList = <C extends Col>(col: C, filter?: Filter) =>
-  useCached<Collections[C][]>(`${col}/${JSON.stringify(filter ?? {})}`, () => store.list(col, filter));
+/** Pass null as the filter to skip loading. */
+export const useList = <C extends Col>(col: C, filter?: Filter | null) =>
+  useCached<Collections[C][]>(filter === null ? '' : `${col}/${JSON.stringify(filter ?? {})}`, () => store.list(col, filter ?? {}));
+export const useCount = (col: Col, filter?: Filter | null) => useCached(filter === null ? '' : `${col}/count/${JSON.stringify(filter ?? {})}`, () => store.count(col, filter ?? {})).data;
+/** An empty id loads nothing. */
 export const useDoc = <C extends Col>(col: C, id: string) =>
-  useCached<Collections[C] | null>(`${col}//${id}`, () => store.get(col, id));
+  useCached<Collections[C] | null>(id && `${col}//${id}`, () => store.get(col, id));
 export const useSettings = () => ({ ...defaultSettings, ...useDoc('settings', 'site').data });
 
 export function useSession() {
@@ -104,7 +118,7 @@ export const useFullPhoto = (p?: { photoId: string; image: string }) =>
   useCached(`photo/${p?.photoId ?? ''}`, async () => (p?.photoId ? fullPhoto(p.photoId) : '')).data || p?.image;
 
 /** Photos are stored inside Firestore documents (max 1 MB), so shrink them first. */
-export async function shrinkImage(file: File, side: number, maxChars: number) {
+export async function shrinkImage(file: File, side: number, maxChars: number, png = false) {
   const img = await createImageBitmap(file);
   let scale = Math.min(1, side / Math.max(img.width, img.height));
   for (;;) {
@@ -112,10 +126,9 @@ export async function shrinkImage(file: File, side: number, maxChars: number) {
     canvas.width = Math.max(1, Math.round(img.width * scale));
     canvas.height = Math.max(1, Math.round(img.height * scale));
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL('image/jpeg', 0.78);
+    const url = png ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.78);
     if (url.length <= maxChars) return url;
     scale *= 0.8;
   }

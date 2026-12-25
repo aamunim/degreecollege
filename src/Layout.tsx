@@ -54,6 +54,7 @@ export function Layout() {
     <>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('মূল অংশে যান')}</a>
       {store.demo && <p className="demo">{t('ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।')}</p>}
+      {s.alertOn && s.alertText && <p className="alert-bar" role="alert"><b>{t('জরুরি')}</b> {activeLang() === 'en' && s.alertTextEn ? s.alertTextEn : s.alertText}</p>}
       <div className="topline"><div className="wrap">
         <span className="topline-date">{weekday()}, {fmtDate(today())}</span>
         <span className="topline-contact">{s.phone && <a href={`tel:${s.phone}`}><Icon name="phone" size={15} /> {s.phone}</a>}{s.email && <a href={`mailto:${s.email}`}><Icon name="mail" size={15} /> {s.email}</a>}</span>
@@ -96,12 +97,14 @@ export function Layout() {
 
 export function ContactLines() {
   const s = useSettings();
+  const site = (href: string | undefined, name: string) => href && <a href={href} target="_blank" rel="noreferrer"><Icon name="arrow" size={16} /> {name}</a>;
   if (!s.phone && !s.email && !s.address) return <p>{t('যোগাযোগের তথ্য শীঘ্রই যোগ করা হবে।')}</p>;
   return (
     <div className="contact-lines">
       {s.phone && <a href={`tel:${s.phone}`}><Icon name="phone" size={16} /> {s.phone}</a>}
       {s.email && <a href={`mailto:${s.email}`}><Icon name="mail" size={16} /> {s.email}</a>}
       {s.address && <span><Icon name="pin" size={16} /> {local(s, 'address')}</span>}
+      {site(s.map, t('ম্যাপে দেখুন'))}{site(s.facebook, 'Facebook')}{site(s.youtube, 'YouTube')}
     </div>
   );
 }
