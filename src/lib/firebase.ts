@@ -4,7 +4,7 @@ import {
   initializeAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword, type Auth,
 } from 'firebase/auth';
 import {
-  addDoc, collection, deleteDoc, doc, getCount, getDoc, getDocs, getFirestore, increment, limit, orderBy, query, setDoc, updateDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getCount, getDoc, getDocs, getFirestore, increment, limit, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore/lite';
 import { loginEmail, trackingCode } from './ids';
 import type { Filter, Store } from './store';
@@ -65,6 +65,12 @@ export const firebaseStore: Store = {
     return (await addDoc(collection(db, col), data)).id;
   },
   countView: (col, id) => updateDoc(doc(db, col, id), { views: increment(1) }),
+  nextNumber: (year) => runTransaction(db, async (tx) => {
+    const ref = doc(db, 'counters', year);
+    const last = ((await tx.get(ref)).data()?.last ?? 0) + 1;
+    tx.set(ref, { last });
+    return last;
+  }),
   remove: (col, id) => deleteDoc(doc(db, col, id)),
   saveMany: (col, rows) => inBatches(rows, (batch, { id, ...data }) => batch.set(id ? doc(db, col, id) : doc(collection(db, col)), data, { merge: true })),
   removeMany: (col, ids) => inBatches(ids, (batch, id) => batch.delete(doc(db, col, id))),

@@ -1,11 +1,11 @@
 import qrcode from 'qrcode-generator';
-import { fmtDate, num } from './util';
+import type { PadStyle } from './types';
+import { bnDate, bnNum } from './util';
 
 /**
  * Draws a notice on the college's letterhead. The browser's own text drawing joins Bangla letters
  * correctly, which PDF libraries do not, so each page is drawn first and then put into the PDF as a picture.
  */
-export type PadStyle = 'formal' | 'arch' | 'own';
 export type PadNotice = { title: string; body: string; date: string; memo?: string; urgent?: boolean; /** Where the QR code leads. */ link: string };
 export type PadCollege = { name: string; nameEn?: string; address?: string; eiin?: string; established?: string; phone?: string; email?: string; site?: string; principal: string };
 export type PadLook = {
@@ -69,8 +69,9 @@ export function drawPad(n: PadNotice, college: PadCollege, look: PadLook, scale 
   const pages: HTMLCanvasElement[] = [];
   const own = look.style === 'own';
   const width = PAGE.w - SIDE * 2, right = PAGE.w - SIDE;
+  // Text must stop above what is printed at the bottom.
   const floor = own ? PAGE.h * (1 - (look.bottom ?? 8) / 100) - 20 : PAGE.h - 190;
-  const facts = [college.established && `স্থাপিত: ${num(college.established)}`, college.eiin && `EIIN: ${num(college.eiin)}`].filter(Boolean).join('   |   ');
+  const facts = [college.established && `স্থাপিত: ${bnNum(college.established)}`, college.eiin && `EIIN: ${bnNum(college.eiin)}`].filter(Boolean).join('   |   ');
   const reach = [college.phone && `ফোন: ${college.phone}`, college.email, college.site].filter(Boolean).join('   |   ');
   let c!: CanvasRenderingContext2D;
   let y = 0;
@@ -124,7 +125,7 @@ export function drawPad(n: PadNotice, college: PadCollege, look: PadLook, scale 
   page();
   c.font = sans(27); c.fillStyle = INK;
   if (n.memo) c.fillText(`স্মারক নং: ${n.memo}`, SIDE, y);
-  c.textAlign = 'right'; c.fillText(`তারিখ: ${fmtDate(n.date)}`, right, y); c.textAlign = 'left';
+  c.textAlign = 'right'; c.fillText(`তারিখ: ${bnDate(n.date)}`, right, y); c.textAlign = 'left';
   y += 92;
   const head = n.urgent ? 'জরুরি নোটিশ' : 'নোটিশ';
   c.font = serif(48); center(head, y, n.urgent ? '#a3231f' : NAVY);
@@ -172,14 +173,19 @@ export function drawPad(n: PadNotice, college: PadCollege, look: PadLook, scale 
       if (look.style === 'arch') { c.fillStyle = NAVY; c.fillRect(0, PAGE.h - 74, PAGE.w, 74); c.fillStyle = GOLD; c.fillRect(0, PAGE.h - 80, PAGE.w, 6); fit(c, reach, sans, 24, PAGE.w - 160); center(reach, PAGE.h - 29, '#fff'); }
       else { rule(PAGE.h - 126); fit(c, reach, sans, 23, PAGE.w - 200); center(reach, PAGE.h - 82, SOFT); }
     }
-    if (pages.length > 1) { c.font = sans(21); c.fillStyle = SOFT; c.textAlign = 'right'; c.fillText(`পাতা ${num(i + 1)}/${num(pages.length)}`, right, own ? floor + 40 : PAGE.h - 142); c.textAlign = 'left'; }
+    if (pages.length > 1) { c.font = sans(21); c.fillStyle = SOFT; c.textAlign = 'right'; c.fillText(`পাতা ${bnNum(i + 1)}/${bnNum(pages.length)}`, right, own ? floor + 40 : PAGE.h - 142); c.textAlign = 'left'; }
   });
   return pages;
 }
 
-/** A PDF holding one picture a page. */
-export async function padPdf(pages: HTMLCanvasElement[], title: string): Promise<Blob> {
-  const pictures = await Promise.all(pages.map((p) => new Promise<Uint8Array<ArrayBuffer>>((done, fail) => p.toBlob((b) => (b ? b.arrayBuffer().then((x) => done(new Uint8Array(x)), fail) : fail(new Error('no picture'))), 'image/jpeg', 0.86))));
+/** A PDF holding one picture a page. Pages are JPEG data URLs. */
+export async function padPdf(pages: string[], title: string): Promise<Blob> {
+  const pictures = await Promise.all(pages.map(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return { width: img.naturalWidth, height: img.naturalHeight, bytes: Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (x) => x.charCodeAt(0)) };
+  }));
   const parts: (string | Uint8Array<ArrayBuffer>)[] = [];
   const at: number[] = [];
   let size = 0;
@@ -195,21 +201,13 @@ export async function padPdf(pages: HTMLCanvasElement[], title: string): Promise
   object(1, '<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >> >>');
   object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 3} 0 R`).join(' ')}] >>`);
   object(3, `<< /Title <${hex}> >>`);
-  pages.forEach((p, i) => {
+  pictures.forEach((p, i) => {
     const id = 4 + i * 3, draw = 'q 595.28 0 0 841.89 0 0 cm /P Do Q';
     object(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents ${id + 1} 0 R /Resources << /XObject << /P ${id + 2} 0 R >> >> >>`);
     object(id + 1, `<< /Length ${draw.length} >>`, draw);
-    object(id + 2, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pictures[i].length} >>`, pictures[i]);
+    object(id + 2, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>`, p.bytes);
   });
   const start = size;
   put(`xref\n0 ${at.length}\n0000000000 65535 f \n${at.slice(1).map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
-}
-
-/** What a post on the college's Facebook page becomes: its first line is the subject, the tags steer it. */
-export function readPost(post: string) {
-  const urgent = /#জরুরি/.test(post);
-  const lines = post.replace(/#[^\s#]+/g, '').split('\n').map((l) => l.trimEnd());
-  const first = lines.findIndex((l) => l.trim());
-  return { notice: /#নোটিশ/.test(post), urgent, title: (lines[first] ?? '').trim().replace(/^বিষয়\s*[:ঃ]\s*/, ''), body: lines.slice(first + 1).join('\n').trim() };
 }

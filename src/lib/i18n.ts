@@ -88,6 +88,8 @@ const ui = {
   'উপস্থিতির তথ্য নেই।': 'No attendance records.', 'মাস': 'Month', 'উপস্থিত': 'Present', 'মোট ক্লাস': 'Classes', 'হার': 'Rate',
   'স্থাপিত': 'Established', 'বার দেখা হয়েছে': 'views', 'ছবি': 'Photo', 'লেখা ছোট করুন': 'Smaller text', 'লেখা বড় করুন': 'Larger text', 'ডার্ক মোড': 'Dark mode',
   'কল করুন': 'Call us', 'সংযুক্ত ফাইল দেখুন': 'Open the attached file', 'জরুরি': 'Urgent', 'ম্যাপে দেখুন': 'View on map', 'WhatsApp-এ লিখুন': 'Message us on WhatsApp', 'এডমিন প্যানেল থেকে আসল নম্বর বসালে বাটনটি চালু হবে।': 'This button starts working once a real number is set in the admin panel.',
+  'স্বাক্ষরসহ PDF নামান': 'Download signed PDF', 'PDF নামান': 'Download PDF', 'কলেজের প্যাডে দেখুন': 'View on college letterhead', 'তৈরি হচ্ছে…': 'Preparing…', 'স্মারক নং:': 'Ref. no.:', 'অধ্যক্ষ অনুমোদিত': 'Approved by the Principal',
+  'প্যাডটি তৈরি করা যায়নি। পাতাটি রিফ্রেশ করে আবার চেষ্টা করুন।': 'The letterhead could not be prepared. Refresh the page and try again.',
   'থামান': 'Pause',
   'স্লাইড শো': 'Slide show',
   'নামান': 'Download',

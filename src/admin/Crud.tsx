@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { store } from '../lib/store';
-import type { Col, Student } from '../lib/types';
+import type { Col, Notice, Student } from '../lib/types';
 import { videoSource } from '../lib/video';
 import { GoogleButton } from './google';
 import type { Extra } from './Media';
 import { byOrder, dialable, en, fmtDate, num, refresh, shrinkImage, today, useList } from '../lib/util';
 import { explain, Form, shrinkFull, studentNames, useStudents, type Row } from './Form';
+import { dropPages, memoFailed, newMemo, PadDrawer, reworded } from './Pad';
 import { ask, downloadCsv, Drawer, Empty, Failed, I, log, Skeleton, toast, useMe, usePager } from './kit';
 import type { Field, Schema } from './schema';
 
@@ -29,6 +30,8 @@ type Editing = { row?: Row; initial?: Record<string, unknown> };
 
 /** The parts of a row that only this panel knows. */
 const isDraft = (r?: Row) => Boolean(r?._draft);
+const signedBy = (r: Row) => Boolean((r.signed as string[] | undefined)?.length);
+const unsigned = () => toast('লেখা বদলানোয় নোটিশের আগের অনুমোদন বাতিল হয়েছে। প্যাড খুলে আবার অনুমোদন দিন।', false);
 
 export function Crud({ schema, extra, preview }: { schema: Schema; extra?: ReactNode; preview?: (values: Record<string, unknown>) => ReactNode }) {
   const me = useMe();
@@ -36,6 +39,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   const location = useLocation();
   const q = useList(schema.col) as { data?: unknown[]; error?: boolean; reload: () => void };
   const staff = schema.col === 'teachers';
+  const notices = schema.col === 'notices';
   const drafts = useList('drafts', schema.drafts ? { where: ['col', schema.col] } : null);
   const contacts = useList('contacts', staff ? undefined : null);
   const albums = useList('videoAlbums', schema.fields.some((f) => f.type === 'ref') ? undefined : null).data;
@@ -43,6 +47,9 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   const [editing, setEditing] = useState<Editing | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [onPad, setOnPad] = useState('');
+  /** A reference number already taken for a notice whose saving failed, so trying again does not skip one. */
+  const spare = useRef<{ year: string; memo: string } | null>(null);
   const [search, setSearch] = useState('');
   const [facet, setFacet] = useState('');
   const [stage, setStage] = useState('');
@@ -121,11 +128,24 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       // Attachments replaced the older single link.
       if (row?.url && data.files) data.url = '';
       const id = row && isDraft(row) === draft ? row.id : undefined;
+      let unsign = false, noMemo = false;
+      if (notices && !draft) {
+        if (id) { unsign = signedBy(row!) && reworded(row!, data); if (unsign) data.signed = []; }
+        else if (data.pad) {
+          const year = String(data.date).slice(0, 4);
+          // A missing number must not keep a notice off the site.
+          if (spare.current?.year !== year) spare.current = await newMemo(String(data.date)).then((memo) => ({ year, memo }), () => null);
+          if (spare.current) data.memo = spare.current.memo; else noMemo = true;
+        }
+      }
       if (staff) await saveStaff(data, id);
       else await store.save(draft ? 'drafts' : schema.col, { ...data, ...(draft && { col: schema.col }) } as never, id);
       if (isDraft(row) && !draft) await store.remove('drafts', row!.id);
       for (const f of schema.fields.filter((x) => x.only && data[x.key] && !draft)) await clearOthers(f, id);
       await store.removeMany('photos', stale).catch(() => {});
+      if (!draft) spare.current = null;
+      if (unsign) { await dropPages(row!.signed); setTimeout(unsigned); }
+      if (noMemo) setTimeout(memoFailed);
     }
     log(me, row ? 'edit' : 'add', `${schema.one}: ${count > 1 ? `${num(count)} জনের জন্য ${data.title ?? ''}` : label({ id: '', ...data })}`);
     dirty.current = false;
@@ -147,6 +167,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       }
       for (const col of [schema.col, 'drafts'] as const) { const ids = list.filter((r) => home(r) === col).map((r) => r.id); if (ids.length) await store.removeMany(col, ids); }
       if (staff) await store.removeMany('contacts', list.map((r) => r.id));
+      if (notices) await dropPages(list.flatMap((r) => (r.signed as string[]) ?? []));
       await store.removeMany('photos', list.flatMap((r) => [r.photoId, r.mobileId, ...((r.photoIds as string[]) ?? [])]).filter(Boolean).map(String)).catch(() => {});
       log(me, 'remove', `${schema.one}: ${many ? `${num(list.length)}টি` : label(list[0])}`);
       toast('মুছে ফেলা হয়েছে।');
@@ -162,7 +183,12 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
     const on = !(r[f.key] ?? f.def);
     return quick(async () => {
       if (staff) await saveStaff({ [f.key]: on, phone: r.phone, email: r.email }, r.id);
-      else await store.save(home(r), { [f.key]: on } as never, r.id);
+      else {
+        // "Urgent" is printed on the letterhead, so an approved one has to be approved again.
+        const unsign = notices && signedBy(r) && reworded(r, { [f.key]: on });
+        await store.save(home(r), { [f.key]: on, ...(unsign && { signed: [] }) } as never, r.id);
+        if (unsign) { await dropPages(r.signed); unsigned(); }
+      }
       if (f.only && on && !isDraft(r)) await clearOthers(f, r.id);
     }, `${label(r)}: ${f.label} ${on ? 'চালু' : 'বন্ধ'}`, `${f.label}: ${on ? 'হ্যাঁ' : 'না'}`);
   };
@@ -203,6 +229,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   const tools = (r: Row) => <div className="tools">
     {schema.col === 'students' && <button className="icon-btn" aria-label="বিস্তারিত" title="বিস্তারিত" onClick={() => setViewing(r)}><I n="person" size={18} /></button>}
     {staff && r.kind === 'teacher' && <button className="icon-btn" aria-label="অবসরপ্রাপ্ত করুন" title="অবসরপ্রাপ্ত করুন" onClick={() => retire(r)}><I n="clock" size={18} /></button>}
+    {notices && !isDraft(r) && <button className="icon-btn" aria-label="কলেজের প্যাড" title="কলেজের প্যাড" onClick={() => setOnPad(r.id)}><I n="print" size={18} /></button>}
     {schema.view && (!schema.drafts || phaseOf(r)![0] === 'প্রকাশিত' || phaseOf(r)![0] === 'আর্কাইভ') && <Link className="icon-btn" aria-label="ওয়েবসাইটে দেখুন" title="ওয়েবসাইটে দেখুন" to={schema.view(r)}><I n="site" size={18} /></Link>}
     {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, featured: false } })}><I n="copy" size={18} /></button>}
     <button className="icon-btn" aria-label="সম্পাদনা" title="সম্পাদনা" onClick={() => setEditing({ row: r })}><I n="edit" size={18} /></button>
@@ -247,13 +274,14 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
             {cols.map((c) => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}><button onClick={() => setSort({ key: c.key, desc: sort.key === c.key && !sort.desc })}>{c.label}<span aria-hidden="true">{sort.key === c.key ? (sort.desc ? '▼' : '▲') : ''}</span></button></th>)}<th>কাজ</th></tr></thead>
             <tbody>{shown.map((r, k) => <tr key={r.id} style={{ '--i': k } as React.CSSProperties} className={picked.has(r.id) ? 'on' : ''}>
               <td className="tick"><input type="checkbox" aria-label={`বাছাই: ${label(r)}`} checked={picked.has(r.id)} onChange={(e) => pick([r.id], e.target.checked)} /></td>
-              {cols.map((c, n) => <td key={c.key} data-label={c.label} className={n ? '' : 'main-cell'}>{cell(r, c)}{!n && schema.phase && <Phase of={phaseOf(r)!} until={String(r.until ?? '')} />}</td>)}
+              {cols.map((c, n) => <td key={c.key} data-label={c.label} className={n ? '' : 'main-cell'}>{cell(r, c)}{!n && schema.phase && <Phase of={phaseOf(r)!} until={String(r.until ?? '')} />}{!n && notices && Boolean(r.memo) && <small className="memo">{String(r.memo)}{signedBy(r) && <b> · অনুমোদিত</b>}</small>}</td>)}
               <td className="act">{move1(r)}{tools(r)}</td></tr>)}</tbody></table></div>}
       {pager}
 
       {editing && <Drawer title={editing.row ? `${schema.one} সম্পাদনা` : `নতুন ${schema.one}`} close={close}>
         <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
       {viewing && <StudentFile student={viewing as unknown as Student} close={() => setViewing(null)} />}
+      {onPad && all?.some((r) => r.id === onPad) && <PadDrawer notice={(q.data as Notice[]).find((r) => r.id === onPad)!} close={() => setOnPad('')} />}
       {sheet && <AttendanceSheet close={() => setSheet(false)} />}
     </>
   );

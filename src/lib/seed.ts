@@ -126,7 +126,7 @@ export const seed = {
     { id: 'f1', studentUid: 's1', title: 'ডিসেম্বর মাসের বেতন', amount: 300, dueDate: '2026-12-31', paid: false },
     { id: 'f2', studentUid: 's1', title: 'নভেম্বর মাসের বেতন', amount: 300, dueDate: '2026-11-30', paid: true },
   ],
-  photos: [], admissions: [], admissionStatus: [],
+  photos: [], letters: [], counters: [], private: [], admissions: [], admissionStatus: [],
   logins: [
     { id: 'admin', password: 'admin1234', uid: 'admin', role: 'admin' },
     { id: 'helper@example.com', password: 'demo1234', uid: 'helper', role: 'admin' },

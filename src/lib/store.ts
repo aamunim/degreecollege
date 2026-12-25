@@ -14,6 +14,8 @@ export interface Store {
   save<C extends Col>(col: C, data: Omit<Collections[C], 'id'>, id?: string): Promise<string>;
   /** Adds one to the view count of a notice or news item. */
   countView(col: 'notices' | 'news', id: string): Promise<void>;
+  /** The next reference number of a year. Two admins publishing together never get the same one. */
+  nextNumber(year: string): Promise<number>;
   remove(col: Col, id: string): Promise<void>;
   /** Saves many rows of one collection together; rows with an id are merged into the existing document. */
   saveMany<C extends Col>(col: C, rows: (Partial<Collections[C]> & { id?: string })[]): Promise<void>;

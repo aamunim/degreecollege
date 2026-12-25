@@ -104,6 +104,28 @@ function Attached({ files }: { files: { name: string; url: string }[] }) {
     <a className={arch && embed(f.url) ? 'btn plain' : 'btn'} href={f.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {f.name || t('সংযুক্ত ফাইল দেখুন')}</a></li>)}</ul>
     {open && <iframe className="paper" src={embed(open) || undefined} title={files.find((f) => f.url === open)?.name || t('সংযুক্ত ফাইল দেখুন')} allow="fullscreen" />}</>;
 }
+/** The notice on the college letterhead. Drawn in the visitor's browser when asked for; an approved one is a finished picture. */
+function Letter({ n }: { n: Notice }) {
+  const [pages, setPages] = useState<string[]>();
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<'' | 'busy' | 'failed'>('');
+  const signed = Boolean(n.signed?.length);
+  const run = async (then: (tools: typeof import('../lib/letter'), pages: string[]) => unknown) => {
+    setState('busy');
+    try {
+      const tools = await import('../lib/letter');
+      const ready = pages ?? await tools.letterOf(n);
+      setPages(ready);
+      await then(tools, ready);
+      setState('');
+    } catch { setState('failed'); }
+  };
+  return <section className="letter"><div className="actions">
+    <button className="btn" disabled={state === 'busy'} onClick={() => run((tools, p) => tools.savePdf(n, p))}><Icon name="save" size={18} /> {signed ? t('স্বাক্ষরসহ PDF নামান') : t('PDF নামান')}</button>
+    <button className="btn plain" disabled={state === 'busy'} aria-expanded={open} onClick={() => (open ? setOpen(false) : run(() => setOpen(true)))}><Icon name="form" size={18} /> {open ? t('বন্ধ করুন') : t('কলেজের প্যাডে দেখুন')}</button></div>
+    <p className="muted" role="status">{state === 'busy' ? t('তৈরি হচ্ছে…') : state === 'failed' ? t('প্যাডটি তৈরি করা যায়নি। পাতাটি রিফ্রেশ করে আবার চেষ্টা করুন।') : ''}</p>
+    {open && pages?.map((p, i) => <img key={i} src={p} alt={`${local(n, 'title')} (${num(i + 1)}/${num(pages.length)})`} />)}</section>;
+}
 export function NoticeView() {
   const { state, data: n, views } = useArticle('notices');
   if (!n) return state;
@@ -112,10 +134,12 @@ export function NoticeView() {
   return <PageFrame title={title}>
     <div className={n.poster ? 'reader' : ''}><article className="prose">
       <p className="muted">{fmtDate(n.date)} · {tr(n.category)} <Views n={views} /></p>
+      {n.memo && <p className="muted">{t('স্মারক নং:')} {num(n.memo)}{Boolean(n.signed?.length) && <b className="approved-mark"><Icon name="award" size={18} /> {t('অধ্যক্ষ অনুমোদিত')}</b>}</p>}
       {n.urgent && <p className="urgent-note">{t('এটি একটি জরুরি নোটিশ')}</p>}
       {phase(n.date, n.until) === 'ended' && <p className="muted">{t('এই নোটিশের মেয়াদ শেষ হয়েছে।')}</p>}
       <Rich text={local(n, 'body')} />
       {files.length > 0 && <Attached files={files} />}
+      {n.pad !== false && <Letter key={`${n.id}${n.signed}`} n={n} />}
     </article>{n.poster && <Poster image={n.poster} photoId={n.photoId} title={title} />}</div>
     <Share title={title} />
     <p><Link className="btn" to="/notices"><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link></p>

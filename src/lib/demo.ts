@@ -19,7 +19,7 @@ function openStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 }
 const storage = openStorage();
 
-const KEY = 'college-demo-v9';
+const KEY = 'college-demo-v10';
 const SESSION = 'college-demo-session';
 const load = (): Data => JSON.parse(storage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
 const mutate = (fn: (d: Data) => void) => {
@@ -55,6 +55,11 @@ export const demoStore: Store = {
   },
   async countView(col, id) {
     mutate((d) => patch(d, col, id, { views: Number(d[col].find((n) => n.id === id)?.views ?? 0) + 1 }));
+  },
+  async nextNumber(year) {
+    const last = Number(load().counters.find((c) => c.id === year)?.last ?? 0) + 1;
+    await demoStore.save('counters', { last }, year);
+    return last;
   },
   async remove(col, id) {
     mutate((d) => {

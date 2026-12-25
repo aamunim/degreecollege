@@ -5,8 +5,9 @@ import { store, type Filter } from './store';
 import type { Col, Collections, Session } from './types';
 
 const BN = '০১২৩৪৫৬৭৮৯';
+export const bnNum = (v: string | number) => String(v).replace(/\d/g, (d) => BN[+d]);
 /** Digits in the visitor's language. */
-export const num = (v: string | number) => activeLang() === 'en' ? String(v) : String(v).replace(/\d/g, (d) => BN[+d]);
+export const num = (v: string | number) => (activeLang() === 'en' ? String(v) : bnNum(v));
 /** People type Bangla digits; phone numbers, rolls and GPAs are stored in English ones. */
 export const en = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d))).trim();
 
@@ -20,6 +21,8 @@ export const fmtDate = (iso: string) => {
   const { day, month, year } = dateParts(iso);
   return `${day} ${month} ${year}`.trim();
 };
+/** For papers that are always in Bangla. */
+export const bnDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${bnNum(+d)} ${MONTHS[+m - 1]} ${bnNum(y)}`; };
 export const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 export const weekday = () => tr(WEEKDAYS[new Date().getDay()]);
 export const today = () => new Date().toLocaleDateString('en-CA');

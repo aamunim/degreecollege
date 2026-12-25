@@ -83,6 +83,41 @@ test('photos open one by one but cannot be browsed', async () => {
   await assertFails(getDocs(collection(guest(), 'photos')));
   await assertSucceeds(getDocs(collection(as('boss'), 'photos')));
 });
+test('only an owner approves a notice, and an assistant cannot reword an approved one', async () => {
+  const ref = (uid) => doc(as(uid), 'notices/n');
+  await assertFails(setDoc(ref('web'), { title: 'x', signed: ['l1'] }));
+  await assertSucceeds(setDoc(ref('web'), { title: 'x', signed: [] }));
+  await assertFails(updateDoc(ref('web'), { signed: ['l1'] }));
+  await assertSucceeds(updateDoc(ref('boss'), { signed: ['l1'] }));
+  await assertSucceeds(updateDoc(ref('web'), { pinned: true }));
+  await assertSucceeds(updateDoc(doc(guest(), 'notices/n'), { views: increment(1) }));
+  for (const change of [{ title: 'y' }, { body: 'y' }, { date: '2027-01-01' }, { urgent: true }, { memo: 'y' }, { signed: ['l2'] }]) await assertFails(updateDoc(ref('web'), change));
+  await assertSucceeds(updateDoc(ref('web'), { title: 'y', signed: [] }));
+  await assertSucceeds(deleteDoc(ref('web')));
+});
+test('signature is for owners, finished pages are public but fixed', async () => {
+  await assertSucceeds(setDoc(doc(as('boss'), 'private/pad'), { signature: 'x' }));
+  for (const db of [guest(), as('s1'), as('web'), as('off')]) await assertFails(getDoc(doc(db, 'private/pad')));
+  await assertFails(setDoc(doc(as('web'), 'private/pad'), { signature: 'y' }));
+  await assertFails(setDoc(doc(as('web'), 'letters/l'), { image: 'x' }));
+  await assertSucceeds(setDoc(doc(as('boss'), 'letters/l'), { image: 'x' }));
+  await assertSucceeds(getDoc(doc(guest(), 'letters/l')));
+  await assertFails(getDocs(collection(guest(), 'letters')));
+  for (const uid of ['web', 'boss']) await assertFails(updateDoc(doc(as(uid), 'letters/l'), { image: 'y' }));
+  await assertSucceeds(deleteDoc(doc(as('web'), 'letters/l')));
+});
+test('reference numbers go up one at a time', async () => {
+  const ref = (uid) => doc(as(uid), 'counters/2026');
+  await assertFails(setDoc(ref('web'), { last: 5 }));
+  await assertSucceeds(setDoc(ref('web'), { last: 1 }));
+  await assertSucceeds(setDoc(ref('web'), { last: 2 }));
+  await assertFails(setDoc(ref('web'), { last: 2 }));
+  await assertFails(setDoc(ref('web'), { last: 4 }));
+  await assertFails(deleteDoc(ref('web')));
+  await assertSucceeds(setDoc(ref('boss'), { last: 45 }));
+  await assertFails(getDoc(doc(guest(), 'counters/2026')));
+  await assertFails(setDoc(ref('s1'), { last: 46 }));
+});
 test('nobody can make themselves admin', async () => {
   await assertFails(setDoc(doc(as('s1'), 'admins/s1'), { a: 1 }));
 });
