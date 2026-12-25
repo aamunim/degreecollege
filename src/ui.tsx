@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { t, tr } from './lib/i18n';
+import { useEffect, type ReactNode } from 'react';
+import { local, t, tr } from './lib/i18n';
 import { num, dateParts, STATUS, useSettings } from './lib/util';
 import type { Status } from './lib/types';
 
@@ -31,9 +31,11 @@ export function Each<T>({ q, empty, children }: { q: { data?: T[]; error?: boole
   if (!q.data) return <Loading />;
   return q.data.length ? <>{children(q.data)}</> : <p className="state">{empty}</p>;
 }
-export const PageFrame = ({ title, children }: { title: string; children: ReactNode }) => (
-  <><div className="page-title"><div className="wrap"><h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>
-);
+export function PageFrame({ title, children }: { title: string; children: ReactNode }) {
+  const college = local(useSettings(), 'name');
+  useEffect(() => { document.title = `${title} | ${college}`; }, [title, college]);
+  return <><div className="page-title"><div className="wrap"><h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>;
+}
 export const DateBadge = ({ iso }: { iso: string }) => {
   const d = dateParts(iso);
   return <time className="badge-date" dateTime={iso}><span>{d.month}</span><b>{d.day}</b><i>{d.year}</i></time>;

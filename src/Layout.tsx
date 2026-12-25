@@ -26,7 +26,8 @@ export function Layout() {
     if (design) document.documentElement.dataset.design = design;
     return () => { delete document.documentElement.dataset.design; };
   }, [design]);
-  useEffect(() => { document.title = local(s, 'name'); }, [s.name, s.nameEn]);
+  // Every other page names itself in PageFrame.
+  useEffect(() => { if (location.pathname === '/') document.title = local(s, 'name'); }, [location.pathname, s.name, s.nameEn]);
   useEffect(() => {
     const away = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !nav.current?.contains(e.target as Node)) setOpen('');
@@ -98,7 +99,7 @@ export function Layout() {
           <div><h3>{t('প্রতিষ্ঠান')}</h3><Link to="/page/history">{t('প্রতিষ্ঠানের ইতিহাস')}</Link><Link to="/people/teacher">{t('শিক্ষকমন্ডলী')}</Link><Link to="/news">{t('সংবাদ এবং ইভেন্ট')}</Link><Link to="/gallery">{t('ফটো গ্যালারী')}</Link><Link to="/videos">{t('ভিডিও গ্যালারি')}</Link></div>
           <div><h3>{t('একাডেমিক')}</h3><Link to="/notices">{t('নোটিশ')}</Link><Link to="/admission">{t('ভর্তির আবেদন')}</Link><Link to="/files/syllabus">{t('সিলেবাস')}</Link><Link to="/routine">{t('ক্লাস রুটিন')}</Link></div>
         </div>
-        <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}</div>
+        <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}{' '}<Link to="/privacy">{t('গোপনীয়তা নীতি')}</Link></div>
       </footer>
       <Floating />
       {design === 'arch' && <BottomBar more={() => setSheet(true)} open={sheet} />}

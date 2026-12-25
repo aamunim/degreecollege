@@ -62,6 +62,12 @@ npm run dev
 4. **Credentials → Create credentials → OAuth client ID → Web application**। **Authorized JavaScript origins**-এ সাইটের ঠিকানা দিন (যেমন `https://degreecollege.vercel.app`, শেষে `/` ছাড়া)। নিজের ডোমেইন নিলে সেটিও যোগ করবেন।
 5. পাওয়া **Client ID** এডমিন প্যানেলের **সেটিংস → Google Photos**-এ বসান। Client secret কোথাও লাগে না, কাউকে দেবেন না।
 
+## শেয়ার প্রিভিউ, গুগল ও গোপনীয়তা নীতি
+- নোটিশ, সংবাদ ইত্যাদির লিংকে নিজের শিরোনাম, বিবরণ ও ছবি যায় (`api/page.js`, `api/picture.js`)। ছবি না থাকলে `public/share.png`। বদল দেখাতে মিনিট পাঁচেক লাগতে পারে।
+- `/sitemap.xml` ও `/robots.txt` নিজে তৈরি হয় (`api/sitemap.js`)। নিজের ডোমেইন Vercel-এ যুক্ত করলে ঠিকানাও বদলায়; শুধু `index.html`-এর `og:image` হাতে বদলাতে হবে।
+- নতুন পাতা যোগ করলে `vercel.json` ও `api/_site.js`-এও যোগ করুন।
+- নতুন ফরম বা বাইরের সেবা যোগ করলে `src/pages/Privacy.tsx` হালনাগাদ করুন।
+
 ## জানা দরকার
 
 - **ফি:** সাইটে কোনো লেনদেন হয় না। শিক্ষার্থী শুধু বকেয়া/পরিশোধিত দেখে; টাকা অফিসে জমা হলে এডমিন "পরিশোধিত" চিহ্ন দেন।
@@ -71,5 +77,7 @@ npm run dev
 - **শিক্ষার্থীর ভুলে যাওয়া পাসওয়ার্ড** রিসেট করার ব্যবস্থা এখনো নেই।
 
 ## পরীক্ষা
+
+`npm run test:api` শেয়ার প্রিভিউ ও sitemap পরীক্ষা করে।
 
 `npm run test:rules` Firestore-এর নিরাপত্তা rules পরীক্ষা করে (Java 21 লাগে)।
