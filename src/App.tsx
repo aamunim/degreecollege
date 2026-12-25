@@ -32,7 +32,10 @@ export default function App() {
           <Route path="courses" element={<P.Courses />} />
           <Route path="routine" element={<P.Routines />} />
           <Route path="files/:kind" element={<P.Files />} />
+          <Route path="teacher/:id" element={<P.PersonView />} />
           <Route path="gallery" element={<P.Gallery />} />
+          <Route path="gallery/:id" element={<P.AlbumView />} />
+          <Route path="videos/:id?" element={<P.Videos />} />
           <Route path="page/:id" element={<P.PageView />} />
           <Route path="principal" element={<P.Principal />} />
           <Route path="contact" element={<P.Contact />} />

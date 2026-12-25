@@ -29,6 +29,13 @@ export const isNew = (iso: string) => {
 };
 export const byDate = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
 export const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
+/** Where a dated item stands today: waiting for its day, on the site, or past its last day. */
+export type Phase = 'scheduled' | 'live' | 'ended';
+export const phase = (from?: string, until?: string): Phase => (from && from > today() ? 'scheduled' : until && until < today() ? 'ended' : 'live');
+export const isPublished = (n: { date: string }) => n.date <= today();
+export const isCurrent = (n: { date: string; until?: string }) => phase(n.date, n.until) === 'live';
+export const slideOn = (s: { on?: boolean; from?: string; until?: string }) => s.on !== false && phase(s.from, s.until) === 'live';
+export const daysUntil = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / 864e5);
 export const STATUS = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', rejected: 'বাতিল' };
 
 const cache = new Map<string, Promise<unknown>>();
@@ -84,9 +91,9 @@ export function useSession() {
   return session;
 }
 
-/** Counts a notice once per browser session, then lets lists fetch the new number. */
+/** Counts a notice or news item once per browser session, then lets lists fetch the new number. */
 const seen = new Set<string>();
-export async function countView(id: string) {
+export async function countView(col: 'notices' | 'news', id: string) {
   const key = `seen-${id}`;
   try {
     if (sessionStorage.getItem(key)) return false;
@@ -95,8 +102,8 @@ export async function countView(id: string) {
     if (seen.has(id)) return false; // storage blocked: remember until reload
   }
   seen.add(id);
-  await store.countView(id);
-  for (const k of cache.keys()) if (k.startsWith('notices/')) cache.delete(k);
+  await store.countView(col, id);
+  for (const k of cache.keys()) if (k.startsWith(`${col}/`)) cache.delete(k);
   return true;
 }
 
@@ -114,7 +121,7 @@ async function fullPhoto(id: string) {
   return image;
 }
 /** The full photo once loaded, its thumbnail until then. */
-export const useFullPhoto = (p?: { photoId: string; image: string }) =>
+export const useFullPhoto = (p?: { photoId?: string; image: string }) =>
   useCached(`photo/${p?.photoId ?? ''}`, async () => (p?.photoId ? fullPhoto(p.photoId) : '')).data || p?.image;
 
 /** Photos are stored inside Firestore documents (max 1 MB), so shrink them first. */

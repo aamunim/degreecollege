@@ -53,6 +53,36 @@ test('visitors can only add one view to a notice', async () => {
   await assertFails(updateDoc(ref(guest()), { views: increment(1), title: 'y' }));
   await assertFails(updateDoc(doc(guest(), 'notices/missing'), { views: 1 }));
 });
+test('news views count like notices', async () => {
+  await setDoc(doc(as('boss'), 'news/w'), { title: 'x' });
+  await assertSucceeds(updateDoc(doc(guest(), 'news/w'), { views: increment(1) }));
+  await assertFails(updateDoc(doc(guest(), 'news/w'), { featured: true }));
+  await setDoc(doc(as('boss'), 'albums/a'), { title: 'x' });
+  await assertFails(updateDoc(doc(guest(), 'albums/a'), { views: increment(1) }));
+});
+test('albums, videos and events are public to read, website admins write', async () => {
+  for (const col of ['albums', 'videos', 'videoAlbums', 'events']) {
+    await assertSucceeds(getDocs(collection(guest(), col)));
+    await assertSucceeds(setDoc(doc(as('web'), `${col}/x`), { title: 'x' }));
+    await assertFails(setDoc(doc(as('s1'), `${col}/y`), { title: 'x' }));
+  }
+});
+test('drafts and hidden contacts stay private', async () => {
+  for (const col of ['drafts', 'contacts']) {
+    await assertSucceeds(setDoc(doc(as('web'), `${col}/x`), { phone: '1' }));
+    await assertSucceeds(getDocs(collection(as('web'), col)));
+    for (const db of [guest(), as('s1')]) {
+      await assertFails(getDoc(doc(db, `${col}/x`)));
+      await assertFails(getDocs(collection(db, col)));
+    }
+  }
+});
+test('photos open one by one but cannot be browsed', async () => {
+  await setDoc(doc(as('web'), 'photos/p'), { image: 'x' });
+  await assertSucceeds(getDoc(doc(guest(), 'photos/p')));
+  await assertFails(getDocs(collection(guest(), 'photos')));
+  await assertSucceeds(getDocs(collection(as('boss'), 'photos')));
+});
 test('nobody can make themselves admin', async () => {
   await assertFails(setDoc(doc(as('s1'), 'admins/s1'), { a: 1 }));
 });

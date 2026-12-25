@@ -31,7 +31,7 @@ function Backup() {
   const [step, setStep] = useState('');
   const run = async () => {
     if (!(await ask({ title: 'সব তথ্য নামাবেন?', text: 'ফাইলটিতে শিক্ষার্থী ও আবেদনকারীদের ব্যক্তিগত তথ্য থাকবে। নিরাপদ জায়গায় রাখুন, কাউকে দেবেন না।', yes: 'নামান' }))) return;
-    const cols = [...schemas.map((s) => s.col), 'settings', 'admissions', 'admissionStatus', 'photos', 'admins', 'activity'] as const;
+    const cols = [...schemas.map((s) => s.col), 'gallery', 'albums', 'videoAlbums', 'drafts', 'contacts', 'settings', 'admissions', 'admissionStatus', 'photos', 'admins', 'activity'] as const;
     const data: Record<string, unknown> = {};
     try {
       for (const [k, col] of cols.entries()) { setStep(`${num(k + 1)}/${num(cols.length)} নামছে…`); data[col] = await store.list(col); }

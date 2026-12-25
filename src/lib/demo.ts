@@ -19,7 +19,7 @@ function openStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 }
 const storage = openStorage();
 
-const KEY = 'college-demo-v6';
+const KEY = 'college-demo-v7';
 const SESSION = 'college-demo-session';
 const load = (): Data => JSON.parse(storage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
 const mutate = (fn: (d: Data) => void) => {
@@ -39,7 +39,7 @@ const patch = (d: Data, col: Col, id: string, change: object) => {
 export const demoStore: Store = {
   demo: true,
   async list(col, { where, sort, limit } = {}) {
-    const rows = load()[col].filter((r) => !where || r[where[0]] === where[1]);
+    const rows = load()[col].filter((r) => (!where || r[where[0]] === where[1]) && (!sort || r[sort[0]] !== undefined)); // Firestore too leaves out rows without the sort field
     if (sort) rows.sort((a, b) => String(a[sort[0]]).localeCompare(String(b[sort[0]]), 'en', { numeric: true }) * (sort[1] === 'desc' ? -1 : 1));
     return rows.slice(0, limit) as never;
   },
@@ -53,8 +53,8 @@ export const demoStore: Store = {
     });
     return id;
   },
-  async countView(id) {
-    mutate((d) => patch(d, 'notices', id, { views: Number(d.notices.find((n) => n.id === id)?.views ?? 0) + 1 }));
+  async countView(col, id) {
+    mutate((d) => patch(d, col, id, { views: Number(d[col].find((n) => n.id === id)?.views ?? 0) + 1 }));
   },
   async remove(col, id) {
     mutate((d) => {

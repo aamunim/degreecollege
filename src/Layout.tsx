@@ -44,7 +44,7 @@ export function Layout() {
       { label: t('পরীক্ষার রুটিন'), to: '/files/exam' }, { label: t('পরীক্ষার ফলাফল'), to: '/files/result' }, { label: t('ফর্ম ও ফাইল'), to: '/files/form' }] },
     { label: t('সংবাদ'), to: '/news' },
     ...(clubs.length ? [{ label: t('ক্লাব ও সংগঠন'), items: clubs }] : []),
-    { label: t('গ্যালারী'), to: '/gallery' },
+    { label: t('গ্যালারী'), items: [{ label: t('ফটো গ্যালারী'), to: '/gallery' }, { label: t('ভিডিও গ্যালারি'), to: '/videos' }] },
     { label: t('ভর্তি'), to: '/admission' },
   ];
   const account = session ? { label: session.role === 'admin' ? t('এডমিন প্যানেল') : t('আমার পাতা'), to: `/${session.role}` } : { label: t('লগইন'), to: '/login' };
@@ -85,7 +85,7 @@ export function Layout() {
         <div className="wrap footer-grid">
           <div><Logo /><p>{local(s, 'name')}</p></div>
           <div><h3>{t('যোগাযোগ')}</h3><ContactLines /></div>
-          <div><h3>{t('প্রতিষ্ঠান')}</h3><Link to="/page/history">{t('প্রতিষ্ঠানের ইতিহাস')}</Link><Link to="/people/teacher">{t('শিক্ষকমন্ডলী')}</Link><Link to="/news">{t('সংবাদ এবং ইভেন্ট')}</Link><Link to="/gallery">{t('ফটো গ্যালারী')}</Link></div>
+          <div><h3>{t('প্রতিষ্ঠান')}</h3><Link to="/page/history">{t('প্রতিষ্ঠানের ইতিহাস')}</Link><Link to="/people/teacher">{t('শিক্ষকমন্ডলী')}</Link><Link to="/news">{t('সংবাদ এবং ইভেন্ট')}</Link><Link to="/gallery">{t('ফটো গ্যালারী')}</Link><Link to="/videos">{t('ভিডিও গ্যালারি')}</Link></div>
           <div><h3>{t('একাডেমিক')}</h3><Link to="/notices">{t('নোটিশ')}</Link><Link to="/admission">{t('ভর্তির আবেদন')}</Link><Link to="/files/syllabus">{t('সিলেবাস')}</Link><Link to="/routine">{t('ক্লাস রুটিন')}</Link></div>
         </div>
         <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}</div>

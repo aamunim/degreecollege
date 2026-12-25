@@ -1,7 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import type { Student } from '../lib/types';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { Attachment, Student } from '../lib/types';
 import { byOrder, en, num, shrinkImage, today, useList } from '../lib/util';
+import { GoogleButton } from './google';
 import { I } from './kit';
+import { Attachments, ManyPhotos, type Extra } from './Media';
+import { RichEditor } from './RichEditor';
 import { englishFields, type Field } from './schema';
 
 export type Row = Record<string, unknown> & { id: string };
@@ -17,16 +20,20 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
   const isStudent = f.type === 'student';
   const courses = [...(useList('courses').data ?? [])].sort(byOrder).map((c) => c.name);
   const students = useStudents(isStudent);
+  const albums = useList('videoAlbums', f.type === 'ref' ? undefined : null).data ?? [];
+  const people = useList('teachers', typeof f.suggest === 'string' ? undefined : null).data ?? [];
   const [error, setError] = useState('');
   const base = { name: f.key, required: !f.optional };
   let options = f.options;
   if (f.type === 'course' || f.type === 'category') options = Object.fromEntries((f.type === 'category' ? ['সাধারণ', ...courses] : courses).map((c) => [c, c]));
   if (isStudent) options = { ...(f.whole && !editing && Object.fromEntries(courses.map((c) => [`course:${c}`, `পুরো কোর্স: ${c}`]))), ...studentNames(students) };
+  if (f.type === 'ref') options = Object.fromEntries(albums.map((a) => [a.id, a.title]));
   if (options) {
-    const now = String(value ?? '');
-    return <select {...base} key={Object.keys(options).join()} defaultValue={now}><option value="" disabled>বাছাই করুন</option>{now && !options[now] && <option>{now}</option>}{Object.entries(options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+    const now = String(value ?? f.def ?? '');
+    return <select {...base} key={Object.keys(options).join()} defaultValue={now}><option value="" disabled={!f.optional}>{f.type === 'ref' ? 'অ্যালবাম ছাড়া' : 'বাছাই করুন'}</option>{now && !options[now] && f.type !== 'ref' && <option>{now}</option>}{Object.entries(options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   }
-  if (f.type === 'check') return <input type="checkbox" name={f.key} defaultChecked={Boolean(value)} />;
+  if (f.type === 'check') return <input type="checkbox" name={f.key} defaultChecked={Boolean(value ?? f.def)} />;
+  if (f.type === 'rich') return <RichEditor name={f.key} label={f.label} value={String(value ?? '')} />;
   if (f.type === 'image') {
     const pick = async (file?: File) => {
       if (!file) return;
@@ -38,12 +45,13 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
         <input type="file" accept="image/*" aria-label={f.label} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       </span>
       {error && <span className="error">{error}</span>}
-      {photo && <button type="button" className="link danger" onClick={() => setPhoto('')}>ছবি সরান</button>}
+      <span className="actions"><GoogleButton onFiles={([file]) => pick(file)} />{photo && <button type="button" className="link danger" onClick={() => setPhoto('')}>ছবি সরান</button>}</span>
     </>;
   }
   if (f.type === 'subjects') return <textarea {...base} rows={7} defaultValue={((value as Subject[]) ?? []).map((s) => `${s.name}, ${s.marks}, ${s.grade}`).join('\n')} />;
   if (f.type === 'textarea') return <textarea {...base} rows={8} defaultValue={String(value ?? '')} />;
-  return <input {...base} type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined} readOnly={f.fixed && editing} defaultValue={String(value ?? (f.type === 'date' ? today() : f.type === 'number' ? 0 : ''))} />;
+  const ideas = f.suggest === 'teachers' ? people.map((p) => p.name) : f.suggest === 'departments' ? people.map((p) => p.department) : f.suggest;
+  return <>{ideas && <datalist id={`ideas-${f.key}`}>{[...new Set(ideas)].filter(Boolean).map((x) => <option key={x} value={x} />)}</datalist>}<input {...base} list={ideas && `ideas-${f.key}`} type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined} readOnly={f.fixed && editing} defaultValue={String(value ?? (f.type === 'date' && !f.optional ? today() : f.type === 'number' ? 0 : ''))} /></>;
 }
 
 const LATIN = ['email', 'phone', 'whatsapp', 'roll', 'gpa', 'year', 'eiin', 'established', 'session'];
@@ -55,7 +63,11 @@ type FormProps = {
   initial?: Record<string, unknown>;
   /** Asks for a first password, with this note under it. */
   passwordHint?: string;
-  save: (data: Record<string, unknown>, password: string, fullPhoto: string) => Promise<unknown>;
+  /** `fulls` holds the full-size copy of each newly chosen photo, or '' where one was removed. */
+  save: (data: Record<string, unknown>, password: string, fulls: Record<string, string>, draft: boolean) => Promise<unknown>;
+  /** Adds a button that keeps the row private. */
+  draft?: boolean;
+  preview?: (values: Record<string, unknown>) => ReactNode;
   cancel?: () => void; onDirty?: () => void;
 };
 const FAILURES: [string, string][] = [
@@ -66,21 +78,35 @@ export const explain = (err: unknown) => {
   const code = `${(err as { code?: string }).code ?? ''} ${err}`;
   return FAILURES.find(([k]) => code.includes(k))?.[1] ?? 'সংরক্ষণ হয়নি। আবার চেষ্টা করুন।';
 };
-export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty }: FormProps) {
+export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty, draft, preview }: FormProps) {
   const start = row ?? initial;
   const english = englishFields(own);
   const fields = [...own, ...english];
   const [photos, setPhotos] = useState<Record<string, string>>(() => Object.fromEntries(fields.filter((f) => f.type === 'image').map((f) => [f.key, String(start?.[f.key] ?? '')])));
+  const [fulls, setFulls] = useState<Record<string, string>>({});
+  const [extras, setExtras] = useState<Record<string, Extra[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'photos').map((f) => [f.key, ((start?.[f.key] as string[]) ?? []).map((id) => ({ id, key: id }))])));
+  // A notice saved before several files were possible has a single link.
+  const [files, setFiles] = useState<Record<string, Attachment[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'attachments').map((f) => [f.key, (start?.[f.key] as Attachment[]) ?? (start?.url ? [{ name: '', url: String(start.url) }] : [])])));
+  const form = useRef<HTMLFormElement>(null);
+  const [live, setLive] = useState<Record<string, unknown>>(start ?? {});
+  const changed = () => { onDirty?.(); if (preview && form.current) setLive(Object.fromEntries(new FormData(form.current))); };
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    const asDraft = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
     const data: Record<string, unknown> = {};
     for (const f of fields) {
       const raw = String(fd.get(f.key) ?? '').trim();
       if (f.type === 'check') data[f.key] = fd.has(f.key);
       else if (f.type === 'image') data[f.key] = photos[f.key];
+      else if (f.type === 'photos') data[f.key] = extras[f.key];
+      else if (f.type === 'attachments') {
+        const list = files[f.key].map((a) => ({ name: a.name.trim(), url: a.url.trim() })).filter((a) => a.name || a.url);
+        if (list.some((a) => !/^https?:\/\/\S+$/.test(a.url))) return setMessage('সংযুক্ত ফাইলের লিংক https:// দিয়ে শুরু হবে।');
+        data[f.key] = list;
+      }
       else if (f.type === 'number') data[f.key] = Number(raw);
       else if (f.type === 'subjects') {
         const subjects = raw.split('\n').filter((l) => l.trim()).map((l) => { const [name = '', marks = '', grade = ''] = l.split(',').map((x) => x.trim()); return { name, marks: marks ? Number(en(marks)) : NaN, grade }; });
@@ -89,29 +115,43 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
         data[f.key] = subjects;
       } else data[f.key] = LATIN.includes(f.key) ? en(raw) : raw;
     }
-    if (fields.some((f) => f.full) && !data.image) return setMessage('একটি ছবি বাছাই করুন।');
+    for (const f of fields) {
+      if (f.type === 'image' && !f.optional && !data[f.key]) return setMessage('একটি ছবি বাছাই করুন।');
+      if (f.type === 'rich' && !f.optional && !data[f.key] && !asDraft) return setMessage(`${f.label} লিখুন।`);
+      const wrong = f.check?.(String(data[f.key] ?? ''));
+      if (wrong) return setMessage(wrong);
+    }
+    if (data.until && String(data.until) < String(data.date || data.from || '')) return setMessage('শেষ তারিখ শুরুর তারিখের আগে হতে পারে না।');
     if ('present' in data && Number(data.present) > Number(data.total)) return setMessage('উপস্থিতি মোট ক্লাসের বেশি হতে পারে না।');
     setBusy(true); setMessage('');
-    try { await save(data, String(fd.get('password') ?? ''), photos.full ?? ''); }
+    try { await save(data, String(fd.get('password') ?? ''), fulls, asDraft); }
     catch (err) { setMessage(explain(err)); }
     finally { setBusy(false); }
   };
-  const input = (f: Field) => (
-    <label key={f.key} className={`${f.wide || f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'switch' : ''}`}>
-      <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
-      <Input f={f} value={start?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => { setPhotos((p) => ({ ...p, [f.key]: v, full })); onDirty?.(); }} editing={Boolean(row)} />
-      {f.hint && <small>{f.hint}</small>}
-    </label>
-  );
+  const input = (f: Field) => {
+    // Fields made of several controls are groups; a label would pass every click to the first one.
+    const group = f.type && ['rich', 'photos', 'attachments', 'image'].includes(f.type);
+    const Tag = group ? 'div' : 'label';
+    return (
+      <Tag key={f.key} className={`field ${f.wide || (group && f.type !== 'image') || f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'switch' : ''}`}>
+        <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
+        {f.type === 'photos' ? <ManyPhotos value={extras[f.key]} change={(v) => { setExtras((x) => ({ ...x, [f.key]: v })); onDirty?.(); }} />
+          : f.type === 'attachments' ? <Attachments value={files[f.key]} change={(v) => { setFiles((x) => ({ ...x, [f.key]: v })); onDirty?.(); }} />
+            : <Input f={f} value={start?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => { setPhotos((p) => ({ ...p, [f.key]: v })); if (f.full) setFulls((p) => ({ ...p, [f.key]: full })); onDirty?.(); }} editing={Boolean(row)} />}
+        {f.hint && <small>{f.hint}</small>}
+      </Tag>
+    );
+  };
   return (
-    <form className="form" onSubmit={submit} onInput={onDirty}>
+    <form className="form" ref={form} onSubmit={submit} onInput={changed}>
+      {preview?.({ ...live, ...photos, ...Object.fromEntries(Object.entries(fulls).filter(([, v]) => v)) })}
       <div className="fields">
         {own.map(input)}
         {passwordHint && <label className="wide"><span>প্রাথমিক পাসওয়ার্ড</span><input name="password" required minLength={8} autoComplete="new-password" /><small>কমপক্ষে ৮ অক্ষর। {passwordHint}</small></label>}
       </div>
       {english.length > 0 && <details className="english"><summary>ইংরেজি অনুবাদ (ঐচ্ছিক)</summary><p className="muted">ফাঁকা রাখলে ইংরেজি সংস্করণেও বাংলা লেখাটাই দেখাবে।</p><div className="fields">{english.map(input)}</div></details>}
       {message && <p className="error" role="alert">{message}</p>}
-      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'সংরক্ষণ হচ্ছে…' : 'সংরক্ষণ করুন'}</button>{cancel && <button type="button" className="btn plain" onClick={cancel}>বাতিল</button>}</div>
+      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'সংরক্ষণ হচ্ছে…' : draft ? 'প্রকাশ করুন' : 'সংরক্ষণ করুন'}</button>{draft && <button className="btn plain" value="draft" disabled={busy}>খসড়া রাখুন</button>}{cancel && <button type="button" className="btn plain" onClick={cancel}>বাতিল</button>}</div>
     </form>
   );
 }

@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { store } from '../lib/store';
 import type { Col, Student } from '../lib/types';
+import { videoSource } from '../lib/video';
+import { GoogleButton } from './google';
+import type { Extra } from './Media';
 import { byOrder, dialable, en, fmtDate, num, refresh, shrinkImage, today, useList } from '../lib/util';
 import { explain, Form, shrinkFull, studentNames, useStudents, type Row } from './Form';
 import { ask, downloadCsv, Drawer, Empty, Failed, I, log, Skeleton, toast, useMe, usePager } from './kit';
@@ -13,25 +16,37 @@ const RECORDS = ['results', 'attendance', 'fees'] as const;
 /** A field's value as an admin reads it. */
 function show(f: Field, value: unknown, names: Names): string {
   if (f.type === 'image') return '';
-  if (f.type === 'check') return value ? 'হ্যাঁ' : 'না';
+  if (f.type === 'check') return (value ?? f.def) ? 'হ্যাঁ' : 'না';
   if (f.type === 'date' || f.type === 'month') return value ? fmtDate(String(value)) : '-';
   if (f.type === 'student') return names[String(value)] ?? 'মুছে ফেলা শিক্ষার্থী';
+  if (f.type === 'ref') return names[String(value)] ?? 'অ্যালবাম ছাড়া';
+  if (f.type === 'photos') return num(((value as string[]) ?? []).length);
+  if (f.type === 'attachments') return ((value as { url: string }[]) ?? []).map((a) => a.url).join(' ');
   if (f.type === 'subjects') return ((value as { name: string; marks: number; grade: string }[]) ?? []).map((s) => `${s.name} ${s.marks} (${s.grade})`).join('; ');
   return f.options?.[String(value)] ?? (f.type === 'number' ? num(Number(value)) : String(value || '-'));
 }
 type Editing = { row?: Row; initial?: Record<string, unknown> };
 
-export function Crud({ schema }: { schema: Schema }) {
+/** The parts of a row that only this panel knows. */
+const isDraft = (r?: Row) => Boolean(r?._draft);
+
+export function Crud({ schema, extra, preview }: { schema: Schema; extra?: ReactNode; preview?: (values: Record<string, unknown>) => ReactNode }) {
   const me = useMe();
   const go = useNavigate();
   const location = useLocation();
   const q = useList(schema.col) as { data?: unknown[]; error?: boolean; reload: () => void };
-  const names = studentNames(useStudents(schema.fields.some((f) => f.type === 'student')));
+  const staff = schema.col === 'teachers';
+  const drafts = useList('drafts', schema.drafts ? { where: ['col', schema.col] } : null);
+  const contacts = useList('contacts', staff ? undefined : null);
+  const albums = useList('videoAlbums', schema.fields.some((f) => f.type === 'ref') ? undefined : null).data;
+  const names: Names = { ...studentNames(useStudents(schema.fields.some((f) => f.type === 'student'))), ...Object.fromEntries((albums ?? []).map((a) => [a.id, a.title])) };
   const [editing, setEditing] = useState<Editing | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
   const [sheet, setSheet] = useState(false);
   const [search, setSearch] = useState('');
   const [facet, setFacet] = useState('');
+  const [stage, setStage] = useState('');
+  const [dragged, setDragged] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: schema.sort, desc: Boolean(schema.desc) });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState('');
@@ -41,30 +56,46 @@ export function Crud({ schema }: { schema: Schema }) {
   useEffect(() => {
     const wanted = location.state as { create?: Record<string, unknown> } | null;
     if (!wanted?.create) return;
-    setEditing({ initial: wanted.create });
+    setEditing({ initial: { ...schema.initial, ...wanted.create } });
     go(location.pathname, { replace: true, state: null });
   }, [location.state]);
 
   const cols = schema.fields.filter((f) => f.list);
-  const all = q.data as Row[] | undefined;
+  // Hidden phone numbers live apart from the public row; the panel shows them together.
+  const ready = q.data && (!schema.drafts || drafts.data) && (!staff || contacts.data);
+  const all = ready ? [...(drafts.data ?? []).map((d) => ({ ...d, _draft: true }) as Row), ...(q.data as Row[]).map((r) => { const c = staff && contacts.data!.find((x) => x.id === r.id); return c ? { ...r, phone: c.phone, email: c.email } : r; })] : undefined;
+  const failed = q.error || drafts.error || contacts.error;
+  const reload = () => { q.reload(); if (drafts.error) drafts.reload(); if (contacts.error) contacts.reload(); };
+  const phaseOf = (r: Row): [string, string] | undefined => isDraft(r) ? ['খসড়া', 'y'] : schema.phase?.(r);
+  const stages = schema.phase && all ? [...new Set(all.map((r) => phaseOf(r)![0]))] : [];
+  const home = (r: Row): Col => (isDraft(r) ? 'drafts' : schema.col);
   const value = (r: Row, key: string) => { const f = schema.fields.find((x) => x.key === key); return f?.type === 'student' ? names[String(r[key])] ?? '' : String(r[key] ?? ''); };
   const label = (r: Row) => String(r.title || r.name || r.exam || r.subject || (r.studentUid && names[String(r.studentUid)]) || schema.one);
   const facetField = schema.fields.find((f) => f.key === schema.facet);
   const facets = facetField && all ? [...new Map(all.map((r) => [String(r[facetField.key] ?? ''), show(facetField, r[facetField.key], names)]))].sort((a, b) => a[0].localeCompare(b[0], 'bn')) : [];
   const rows = all
-    ?.filter((r) => !facet || String(r[schema.facet!] ?? '') === facet)
+    ?.filter((r) => !stage || phaseOf(r)![0] === stage)
+    .filter((r) => !facet || String(r[schema.facet!] ?? '') === facet)
     .filter((r) => en(cols.map((c) => `${show(c, r[c.key], names)} ${value(r, c.key)}`).join(' ')).toLowerCase().includes(en(search).toLowerCase()))
     .sort((a, b) => value(a, sort.key).localeCompare(value(b, sort.key), 'bn', { numeric: true }) * (sort.desc ? -1 : 1) || Number(a.order ?? 0) - Number(b.order ?? 0));
-  const { shown, pager } = usePager(rows ?? [], schema.cards ? 24 : 15, `${search}/${facet}/${sort.key}${sort.desc}`);
+  const { shown, pager } = usePager(rows ?? [], schema.cards ? 24 : 15, `${search}/${facet}/${stage}/${sort.key}${sort.desc}`);
   const chosen = (rows ?? []).filter((r) => picked.has(r.id));
-  const canMove = schema.sort === 'order' && sort.key === 'order' && !sort.desc && !facet && !search;
+  const canMove = schema.sort === 'order' && sort.key === 'order' && !sort.desc && !facet && !search && !stage;
 
   const close = async () => {
     if (dirty.current && !(await ask({ title: 'না জমিয়েই বন্ধ করবেন?', text: 'যা লিখেছেন তা হারিয়ে যাবে।', yes: 'বন্ধ করুন' }))) return;
     dirty.current = false;
     setEditing(null);
   };
-  const save = async (data: Record<string, unknown>, password: string, fullPhoto: string) => {
+  /** Keeps a person's phone and email out of the public row unless they are meant to be seen. */
+  const saveStaff = async (data: Record<string, unknown>, id?: string) => {
+    const contact = { phone: String(data.phone ?? ''), email: String(data.email ?? '') };
+    if (id) await store.save('contacts', contact, id);
+    const saved = await store.save('teachers', { ...data, ...(data.showContact ? {} : { phone: '', email: '' }) } as never, id);
+    if (!id) await store.save('contacts', contact, saved);
+    refresh('contacts');
+  };
+  const save = async (data: Record<string, unknown>, password: string, fulls: Record<string, string>, draft: boolean) => {
     const row = editing?.row;
     let count = 1;
     if (schema.col === 'students' && !row) await store.addStudent(data as never, password);
@@ -75,16 +106,35 @@ export function Crud({ schema }: { schema: Schema }) {
       await store.saveMany(schema.col, group.map((s) => ({ ...data, studentUid: s.id })) as never);
       count = group.length;
     } else {
-      if (schema.fields.some((f) => f.full)) data.photoId = fullPhoto ? await store.save('photos', { image: fullPhoto }) : row?.photoId ?? '';
-      await store.save(schema.col, data as never, row?.id);
-      if (fullPhoto && row?.photoId) await store.remove('photos', String(row.photoId)).catch(() => {});
+      const stale: string[] = [];
+      for (const f of schema.fields.filter((x) => x.full)) {
+        const id = f.idKey ?? 'photoId';
+        data[id] = f.key in fulls ? (fulls[f.key] ? await store.save('photos', { image: fulls[f.key] }) : '') : row?.[id] ?? '';
+        if (row?.[id] && row[id] !== data[id]) stale.push(String(row[id]));
+      }
+      for (const f of schema.fields.filter((x) => x.type === 'photos')) {
+        const ids: string[] = [];
+        for (const p of data[f.key] as Extra[]) ids.push(p.id ?? await store.save('photos', { image: p.full! }));
+        stale.push(...((row?.[f.key] as string[]) ?? []).filter((id) => !ids.includes(id)));
+        data[f.key] = ids;
+      }
+      // Attachments replaced the older single link.
+      if (row?.url && data.files) data.url = '';
+      const id = row && isDraft(row) === draft ? row.id : undefined;
+      if (staff) await saveStaff(data, id);
+      else await store.save(draft ? 'drafts' : schema.col, { ...data, ...(draft && { col: schema.col }) } as never, id);
+      if (isDraft(row) && !draft) await store.remove('drafts', row!.id);
+      for (const f of schema.fields.filter((x) => x.only && data[x.key] && !draft)) await clearOthers(f, id);
+      await store.removeMany('photos', stale).catch(() => {});
     }
     log(me, row ? 'edit' : 'add', `${schema.one}: ${count > 1 ? `${num(count)} জনের জন্য ${data.title ?? ''}` : label({ id: '', ...data })}`);
     dirty.current = false;
     setEditing(null);
-    toast(count > 1 ? `${num(count)} জন শিক্ষার্থীর জন্য যোগ হয়েছে।` : row ? 'পরিবর্তন সংরক্ষণ হয়েছে।' : `নতুন ${schema.one} যোগ হয়েছে।`);
-    refresh(schema.col);
+    const waiting = schema.drafts && !draft && String(data.date) > today();
+    toast(draft ? 'খসড়া রাখা হয়েছে। ওয়েবসাইটে দেখাবে না।' : waiting ? `${fmtDate(String(data.date))} তারিখে নিজে থেকে প্রকাশ হবে।` : count > 1 ? `${num(count)} জন শিক্ষার্থীর জন্য যোগ হয়েছে।` : row ? 'পরিবর্তন সংরক্ষণ হয়েছে।' : `নতুন ${schema.one} যোগ হয়েছে।`);
+    refresh(schema.col); if (schema.drafts) refresh('drafts');
   };
+  const clearOthers = (f: Field, id?: string) => store.saveMany(schema.col, (q.data as Row[]).filter((r) => r[f.key] && r.id !== id).map((r) => ({ id: r.id, [f.key]: false })) as never);
   const remove = async (list: Row[]) => {
     const many = list.length > 1;
     const student = schema.col === 'students';
@@ -95,28 +145,39 @@ export function Crud({ schema }: { schema: Schema }) {
         await store.removeMany(col, (await store.list(col, { where: ['studentUid', s.id] })).map((r) => r.id));
         refresh(col);
       }
-      await store.removeMany(schema.col, list.map((r) => r.id));
-      await store.removeMany('photos', list.map((r) => String(r.photoId ?? '')).filter(Boolean)).catch(() => {});
+      for (const col of [schema.col, 'drafts'] as const) { const ids = list.filter((r) => home(r) === col).map((r) => r.id); if (ids.length) await store.removeMany(col, ids); }
+      if (staff) await store.removeMany('contacts', list.map((r) => r.id));
+      await store.removeMany('photos', list.flatMap((r) => [r.photoId, r.mobileId, ...((r.photoIds as string[]) ?? [])]).filter(Boolean).map(String)).catch(() => {});
       log(me, 'remove', `${schema.one}: ${many ? `${num(list.length)}টি` : label(list[0])}`);
       toast('মুছে ফেলা হয়েছে।');
     } catch (err) { toast(explain(err).replace('সংরক্ষণ', 'মোছা'), false); }
     setPicked(new Set());
-    refresh(schema.col);
+    refresh(schema.col); if (schema.drafts) refresh('drafts');
   };
   const quick = async (work: () => Promise<unknown>, text: string, done?: string) => {
     try { await work(); log(me, 'edit', text); if (done) toast(done); } catch (err) { toast(explain(err), false); }
-    refresh(schema.col);
+    refresh(schema.col); if (schema.drafts) refresh('drafts');
   };
-  const toggle = (r: Row, f: Field) => quick(() => store.save(schema.col, { [f.key]: !r[f.key] } as never, r.id), `${label(r)}: ${f.label} ${r[f.key] ? 'বন্ধ' : 'চালু'}`, `${f.label}: ${r[f.key] ? 'না' : 'হ্যাঁ'}`);
-  const move = (r: Row, by: number) => {
+  const toggle = (r: Row, f: Field) => {
+    const on = !(r[f.key] ?? f.def);
+    return quick(async () => {
+      if (staff) await saveStaff({ [f.key]: on, phone: r.phone, email: r.email }, r.id);
+      else await store.save(home(r), { [f.key]: on } as never, r.id);
+      if (f.only && on && !isDraft(r)) await clearOthers(f, r.id);
+    }, `${label(r)}: ${f.label} ${on ? 'চালু' : 'বন্ধ'}`, `${f.label}: ${on ? 'হ্যাঁ' : 'না'}`);
+  };
+  const retire = (r: Row) => quick(() => store.save('teachers', { kind: 'retired' } as never, r.id), `${label(r)}: অবসরপ্রাপ্ত`, `${label(r)} অবসরপ্রাপ্ত তালিকায় গেছেন।`);
+  const move = (r: Row, by: number) => place(r.id, rows!.indexOf(r) + by);
+  const place = (id: string, to: number) => {
     const list = [...rows!];
-    const i = list.indexOf(r);
-    list.splice(i + by, 0, ...list.splice(i, 1));
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0 || i === to) return;
+    list.splice(to, 0, ...list.splice(i, 1));
     const changed = list.map((x, k) => ({ id: x.id, order: k + 1, was: x.order })).filter((x) => x.order !== x.was).map(({ id, order }) => ({ id, order }));
     return quick(() => store.saveMany(schema.col, changed as never), `${schema.title}: ক্রম বদল`);
   };
   const addMany = async (files: File[]) => {
-    const image = schema.fields.find((f) => f.full)!;
+    const image = schema.fields.find((f) => f.full && !f.optional)!;
     let order = Math.max(0, ...(all ?? []).map((r) => Number(r.order)));
     const failed: string[] = [];
     for (const [n, file] of files.entries()) {
@@ -124,7 +185,7 @@ export function Crud({ schema }: { schema: Schema }) {
       try {
         const thumb = await shrinkImage(file, ...image.size!);
         const photoId = await store.save('photos', { image: await shrinkFull(file) });
-        await store.save(schema.col, { title: '', [image.key]: thumb, photoId, order: ++order } as never);
+        await store.save(schema.col, { title: '', ...schema.initial, [image.key]: thumb, photoId, order: ++order } as never);
       } catch { failed.push(file.name); }
     }
     setProgress('');
@@ -141,13 +202,14 @@ export function Crud({ schema }: { schema: Schema }) {
 
   const tools = (r: Row) => <div className="tools">
     {schema.col === 'students' && <button className="icon-btn" aria-label="বিস্তারিত" title="বিস্তারিত" onClick={() => setViewing(r)}><I n="person" size={18} /></button>}
-    {schema.view && <Link className="icon-btn" aria-label="ওয়েবসাইটে দেখুন" title="ওয়েবসাইটে দেখুন" to={schema.view(r)}><I n="site" size={18} /></Link>}
-    {schema.col !== 'students' && !schema.fields.some((f) => f.full) && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: r })}><I n="copy" size={18} /></button>}
+    {staff && r.kind === 'teacher' && <button className="icon-btn" aria-label="অবসরপ্রাপ্ত করুন" title="অবসরপ্রাপ্ত করুন" onClick={() => retire(r)}><I n="clock" size={18} /></button>}
+    {schema.view && (!schema.drafts || phaseOf(r)![0] === 'প্রকাশিত' || phaseOf(r)![0] === 'আর্কাইভ') && <Link className="icon-btn" aria-label="ওয়েবসাইটে দেখুন" title="ওয়েবসাইটে দেখুন" to={schema.view(r)}><I n="site" size={18} /></Link>}
+    {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, featured: false } })}><I n="copy" size={18} /></button>}
     <button className="icon-btn" aria-label="সম্পাদনা" title="সম্পাদনা" onClick={() => setEditing({ row: r })}><I n="edit" size={18} /></button>
     <button className="icon-btn danger" aria-label="মুছুন" title="মুছুন" onClick={() => remove([r])}><I n="trash" size={18} /></button>
   </div>;
   const cell = (r: Row, f: Field) => f.type === 'image' ? (r[f.key] ? <img className="thumb" src={String(r[f.key])} alt="" /> : '-')
-    : f.toggle ? <button className="toggle" role="switch" aria-checked={Boolean(r[f.key])} aria-label={`${f.label}: ${label(r)}`} onClick={() => toggle(r, f)}><span /></button>
+    : f.toggle ? <button className="toggle" role="switch" aria-checked={Boolean(r[f.key] ?? f.def)} aria-label={`${f.label}: ${label(r)}`} onClick={() => toggle(r, f)}><span /></button>
       : show(f, r[f.key], names);
   const move1 = (r: Row) => canMove && <span className="movers">
     <button className="icon-btn" aria-label={`${label(r)}: আগে নিন`} title="আগে নিন" disabled={rows![0] === r} onClick={() => move(r, -1)}><I n="prev" size={18} /></button>
@@ -161,36 +223,43 @@ export function Crud({ schema }: { schema: Schema }) {
         <button className="btn plain" disabled={!rows?.length} onClick={csv}><I n="download" size={18} /> Excel (CSV)</button>
         {schema.col === 'attendance' && <button className="btn plain" onClick={() => setSheet(true)}><I n="calendar" size={18} /> পুরো কোর্সের হাজিরা</button>}
         {schema.bulk
-          ? <label className="btn upload"><I n="plus" size={18} /> {progress || 'ছবি যোগ করুন'}<input type="file" accept="image/*" multiple disabled={Boolean(progress)} onChange={(e) => { const files = [...e.target.files!]; e.target.value = ''; void addMany(files); }} /></label>
-          : <button className="btn" onClick={() => setEditing({})}><I n="plus" size={18} /> নতুন {schema.one}</button>}
+          ? <><button className="btn plain" onClick={() => setEditing({ initial: { ...schema.initial, order: (all?.length ?? 0) + 1 } })}><I n="plus" size={18} /> নতুন {schema.one}</button><GoogleButton multiple disabled={Boolean(progress)} onFiles={addMany} /><label className="btn upload"><I n="plus" size={18} /> {progress || 'ছবি যোগ করুন'}<input type="file" accept="image/*" multiple disabled={Boolean(progress)} onChange={(e) => { const files = [...e.target.files!]; e.target.value = ''; void addMany(files); }} /></label></>
+          : <button className="btn" onClick={() => setEditing({ initial: { ...schema.initial, ...(facet && schema.facet === 'albumId' && { albumId: facet }), ...(schema.sort === 'order' && { order: (all?.length ?? 0) + 1 }) } })}><I n="plus" size={18} /> নতুন {schema.one}</button>}
       </div>
-      {schema.bulk && <p className="muted note">একসঙ্গে যত খুশি ছবি বাছাই করা যায়। আড়াআড়ি (landscape) ছবি সবচেয়ে ভালো দেখায়।</p>}
+      {schema.bulk && <p className="muted note">ছবি নিজে থেকেই ছোট হয়ে যোগ হয়। কার্ড টেনে ক্রম বদলানো যায়।</p>}
+      {extra}
+      {stages.length > 1 && <div className="chips">{['', ...stages].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s || 'সব অবস্থা'} <i>{num(s ? all!.filter((r) => phaseOf(r)![0] === s).length : all!.length)}</i></button>)}</div>}
       {facets.length > 1 && <div className="chips">{[['', 'সব'], ...facets].map(([k, l]) => <button key={k} aria-pressed={facet === k} onClick={() => setFacet(k)}>{schema.facet === 'paid' && k ? (k === 'true' ? 'পরিশোধিত' : 'বকেয়া') : l} <i>{num(k ? all!.filter((r) => String(r[schema.facet!] ?? '') === k).length : all!.length)}</i></button>)}</div>}
       {chosen.length > 0 && <div className="picked-bar"><b>{num(chosen.length)}টি বাছাই করা</b><button className="btn red" onClick={() => remove(chosen)}><I n="trash" size={18} /> মুছুন</button><button className="link" onClick={() => setPicked(new Set())}>বাছাই বাতিল</button></div>}
 
-      {q.error ? <Failed retry={q.reload} /> : !rows ? <Skeleton /> : !rows.length ? <Empty text={search || facet ? 'কিছু পাওয়া যায়নি।' : `এখনো কোনো ${schema.one} নেই।`} />
-        : schema.cards ? <ul className="photo-cards">{shown.map((r, k) => <li key={r.id} className="photo-card" style={{ '--i': k } as React.CSSProperties}>
-          <div className="photo-frame">{r[schema.cards!] ? <img src={String(r[schema.cards!])} alt="" /> : <I n="person" size={56} />}
+      {failed ? <Failed retry={reload} text={q.error ? undefined : 'তথ্য আনা যায়নি। Firebase-এ নতুন Rules বসানো হয়েছে কি না দেখুন।'} /> : !rows ? <Skeleton /> : !rows.length ? <Empty text={search || facet || stage ? 'কিছু পাওয়া যায়নি।' : `এখনো কোনো ${schema.one} নেই।`} />
+        : schema.cards ? <ul className={`photo-cards ${schema.rows ? 'as-rows' : ''}`}>{shown.map((r, k) => <li key={r.id} className={`photo-card ${dragged === r.id ? 'dragged' : ''}`} style={{ '--i': k } as React.CSSProperties}
+          draggable={canMove} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDragged(r.id); }} onDragEnd={() => setDragged(null)} onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged) void place(dragged, rows!.indexOf(r)); setDragged(null); }}>
+          <div className="photo-frame">{r[schema.cards!] || videoSource(String(r.url ?? ''))?.cover ? <img src={String(r[schema.cards!] || videoSource(String(r.url))!.cover)} alt="" draggable={false} /> : <I n={schema.icon} size={56} />}
             <input type="checkbox" aria-label={`বাছাই: ${label(r)}`} checked={picked.has(r.id)} onChange={(e) => pick([r.id], e.target.checked)} /></div>
           <div className="photo-info"><b>{String(r.title || r.name || 'শিরোনাম নেই')}</b>
-            <small>{cols.filter((c) => c.key !== schema.cards && !['title', 'name', 'order'].includes(c.key)).map((c) => show(c, r[c.key], names)).filter((x) => x !== '-').join(' · ')}</small></div>
+            <small>{cols.filter((c) => c.key !== schema.cards && !c.toggle && !['title', 'name', 'order', 'from', 'until'].includes(c.key)).map((c) => show(c, r[c.key], names)).filter((x) => x !== '-').join(' · ')}</small>
+            {schema.phase && <Phase of={phaseOf(r)!} from={String(r.from ?? '')} until={String(r.until ?? '')} />}
+            {schema.fields.filter((f) => f.toggle).map((f) => <span key={f.key} className="card-toggle">{cell(r, f)} {f.label}</span>)}</div>
           <div className="photo-foot">{move1(r)}{tools(r)}</div></li>)}</ul>
           : <div className="table-box"><table className="grid"><thead><tr>
             <th className="tick"><input type="checkbox" aria-label="এই পাতার সব বাছাই" checked={shown.every((r) => picked.has(r.id))} onChange={(e) => pick(shown.map((r) => r.id), e.target.checked)} /></th>
             {cols.map((c) => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}><button onClick={() => setSort({ key: c.key, desc: sort.key === c.key && !sort.desc })}>{c.label}<span aria-hidden="true">{sort.key === c.key ? (sort.desc ? '▼' : '▲') : ''}</span></button></th>)}<th>কাজ</th></tr></thead>
             <tbody>{shown.map((r, k) => <tr key={r.id} style={{ '--i': k } as React.CSSProperties} className={picked.has(r.id) ? 'on' : ''}>
               <td className="tick"><input type="checkbox" aria-label={`বাছাই: ${label(r)}`} checked={picked.has(r.id)} onChange={(e) => pick([r.id], e.target.checked)} /></td>
-              {cols.map((c, n) => <td key={c.key} data-label={c.label} className={n ? '' : 'main-cell'}>{cell(r, c)}</td>)}
+              {cols.map((c, n) => <td key={c.key} data-label={c.label} className={n ? '' : 'main-cell'}>{cell(r, c)}{!n && schema.phase && <Phase of={phaseOf(r)!} until={String(r.until ?? '')} />}</td>)}
               <td className="act">{move1(r)}{tools(r)}</td></tr>)}</tbody></table></div>}
       {pager}
 
       {editing && <Drawer title={editing.row ? `${schema.one} সম্পাদনা` : `নতুন ${schema.one}`} close={close}>
-        <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
+        <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
       {viewing && <StudentFile student={viewing as unknown as Student} close={() => setViewing(null)} />}
       {sheet && <AttendanceSheet close={() => setSheet(false)} />}
     </>
   );
 }
+
+const Phase = ({ of: [text, tone], from, until }: { of: [string, string]; from?: string; until?: string }) => <span className="phase"><b className={`pill ${tone}`}>{text}</b>{(from || until) && <small>{from ? fmtDate(from) : 'এখন'} থেকে {until ? fmtDate(until) : 'সবসময়'}</small>}</span>;
 
 /** Everything about one student in one place. */
 function StudentFile({ student: s, close }: { student: Student; close: () => void }) {

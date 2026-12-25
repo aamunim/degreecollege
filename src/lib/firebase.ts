@@ -64,7 +64,7 @@ export const firebaseStore: Store = {
     }
     return (await addDoc(collection(db, col), data)).id;
   },
-  countView: (id) => updateDoc(doc(db, 'notices', id), { views: increment(1) }),
+  countView: (col, id) => updateDoc(doc(db, col, id), { views: increment(1) }),
   remove: (col, id) => deleteDoc(doc(db, col, id)),
   saveMany: (col, rows) => inBatches(rows, (batch, { id, ...data }) => batch.set(id ? doc(db, col, id) : doc(collection(db, col)), data, { merge: true })),
   removeMany: (col, ids) => inBatches(ids, (batch, id) => batch.delete(doc(db, col, id))),
