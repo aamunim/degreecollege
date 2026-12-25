@@ -4,6 +4,7 @@ import '@fontsource/tiro-bangla';
 import '@fontsource/hind-siliguri/400.css';
 import '@fontsource/hind-siliguri/600.css';
 import './site.css';
+import './arch.css';
 import App from './App';
 
 // The mockup is one file opened from disk, where real URLs do not work.

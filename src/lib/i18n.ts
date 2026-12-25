@@ -132,6 +132,18 @@ const ui = {
   'দরজা খুলে কোর্সের তথ্য দেখুন': 'Open a door to see what is inside',
   'আসন': 'Seats',
   'সব ছবি': 'All photos',
+  'ডিজাইনটি শুধু আপনি দেখছেন।': 'Only you can see this design.',
+  'এডমিন প্যানেলে ফিরুন': 'Back to the admin panel',
+  'এখানেই পড়ুন': 'Read it here',
+  'পরিচিতি দেখুন': 'View profile',
+  'এখন চলছে': 'On now',
+  'এই দিনে ক্লাস নেই।': 'No classes on this day.',
+  'শিক্ষার্থীর পরিচয়': 'About the student',
+  'কোর্স ও এসএসসি': 'Course and SSC',
+  'দেখে জমা দিন': 'Check and submit',
+  'ঠিক করুন': 'Change',
+  'আগের ধাপ': 'Back',
+  'পরের ধাপ': 'Next',
 } as const;
 
 /** Words that arrive as data: categories, designations, days, subjects and fixed lists. */

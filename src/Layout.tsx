@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { activeLang, local, setPrefs, SIZES, t, usePrefs } from './lib/i18n';
+import { useDesign, useTrial } from './lib/design';
 import { store } from './lib/store';
 import { num, fmtDate, byOrder, dialable, today, useList, useSession, useSettings, weekday, whatsappLink } from './lib/util';
-import { Arcade, Icon, Logo, type IconName } from './ui';
+import { Arcade, Icon, Loading, Logo, type IconName } from './ui';
 
 type Item = { label: string; to: string };
 type Entry = Item | { label: string; items: Item[] };
@@ -11,6 +12,7 @@ type Entry = Item | { label: string; items: Item[] };
 export function Layout() {
   const s = useSettings();
   const session = useSession();
+  const design = useDesign(), trial = useTrial();
   const location = useLocation();
   const pages = [...(useList('pages').data ?? [])].sort(byOrder);
   const courses = [...(useList('courses').data ?? [])].sort(byOrder);
@@ -20,6 +22,10 @@ export function Layout() {
   const nav = useRef<HTMLElement>(null);
 
   useEffect(() => { setMenu(false); setOpen(''); setSheet(false); }, [location]);
+  useLayoutEffect(() => {
+    if (design) document.documentElement.dataset.design = design;
+    return () => { delete document.documentElement.dataset.design; };
+  }, [design]);
   useEffect(() => { document.title = local(s, 'name'); }, [s.name, s.nameEn]);
   useEffect(() => {
     const away = (e: Event) => {
@@ -30,6 +36,7 @@ export function Layout() {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away); };
   }, []);
 
+  if (!design) return <Loading />;
   const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: local(p, 'title'), to: `/page/${p.id}` }));
   const clubs = group('club');
   const entries: Entry[] = [
@@ -54,6 +61,7 @@ export function Layout() {
   return (
     <>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('মূল অংশে যান')}</a>
+      {trial && <p className="trial" role="status">{t('ডিজাইনটি শুধু আপনি দেখছেন।')} <Link to="/admin/settings?tab=design">{t('এডমিন প্যানেলে ফিরুন')}</Link></p>}
       {store.demo && <p className="demo">{t('ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।')}</p>}
       {s.alertOn && s.alertText && <p className="alert-bar" role="alert"><b>{t('জরুরি')}</b> {activeLang() === 'en' && s.alertTextEn ? s.alertTextEn : s.alertText}</p>}
       <div className="topline"><div className="wrap">
@@ -92,8 +100,8 @@ export function Layout() {
         <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}</div>
       </footer>
       <Floating />
-      <BottomBar more={() => setSheet(true)} open={sheet} />
-      {sheet && <Sheet entries={entries.filter((e) => !('to' in e) || !['/', '/admission'].includes(e.to))} account={account} close={() => setSheet(false)} />}
+      {design === 'arch' && <BottomBar more={() => setSheet(true)} open={sheet} />}
+      {design === 'arch' && sheet && <Sheet entries={entries.filter((e) => !('to' in e) || !['/', '/admission'].includes(e.to))} account={account} close={() => setSheet(false)} />}
     </>
   );
 }

@@ -3,13 +3,17 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { setActiveLang, usePrefs } from './lib/i18n';
 import { Layout } from './Layout';
 import { Loading } from './ui';
+import { useDesign } from './lib/design';
 import { Home } from './pages/Home';
+import { HomeArch } from './pages/HomeArch';
 import * as P from './pages/Public';
 import { Admission } from './pages/Admission';
 import { Login } from './pages/Login';
 import { Student } from './pages/Student';
 
 const Admin = lazy(() => import('./admin/Admin'));
+
+const Front = () => (useDesign() === 'arch' ? <HomeArch /> : <Home />);
 
 export default function App() {
   const { pathname } = useLocation();
@@ -23,7 +27,7 @@ export default function App() {
       <Routes key={lang}>
         <Route path="/admin/:section?" element={<Admin />} />
         <Route element={<Layout />}>
-          <Route index element={<Home />} />
+          <Route index element={<Front />} />
           <Route path="notices" element={<P.Notices />} />
           <Route path="notices/:id" element={<P.NoticeView />} />
           <Route path="news" element={<P.NewsList />} />
