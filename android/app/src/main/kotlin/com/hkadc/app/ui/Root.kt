@@ -74,7 +74,8 @@ fun Root(app: App, start: String = "home") {
     CollegeTheme {
         Scaffold(contentWindowInsets = WindowInsets.navigationBars) { inset ->
             val space = Modifier.padding(inset).consumeWindowInsets(inset).imePadding()
-            if (!signedIn) Box(space) { Login(ui) }
+            // Not under the opening screen: a field there may take the focus and bring up the keyboard.
+            if (!signedIn) Box(space) { if (app.opened) Login(ui) }
             else NavHost(nav, start, space, enterTransition = { fadeIn() + slideInHorizontally { it / 10 } }, exitTransition = { fadeOut() }, popEnterTransition = { fadeIn() }, popExitTransition = { fadeOut() }) {
                 composable("home") { Home(ui) }
                 composable("settings") { Choices(ui) }
