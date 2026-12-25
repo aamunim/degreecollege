@@ -29,7 +29,7 @@ npm run dev
 3. **Firestore Database > Data > Start collection**: Collection ID `admins`, Document ID-তে UID, একটি field `name`-এ আপনার নাম, **Save**।
 
 **ধাপ ৪: প্রকাশ**
-1. https://dash.cloudflare.com এ একাউন্ট খুলে **Workers & Pages > Create > Pages > Connect to Git** থেকে এই repo বাছুন। Production branch `main`, Build command `npm run build`, Build output directory `dist` দিয়ে **Save and Deploy** চাপুন। পরে `main` branch বদলালে সাইট নিজেই হালনাগাদ হবে।
+1. https://vercel.com এ GitHub দিয়ে লগইন করে **Add New > Project** থেকে এই repo **Import** করে **Deploy** চাপুন। পরে `main` branch বদলালে সাইট নিজেই হালনাগাদ হবে।
 2. সাইটে এডমিন ইমেইল দিয়ে লগইন করে "নমুনা তথ্য বসান" চাপুন।
 
 (Firebase Hosting ব্যবহার করতে চাইলে: `npx firebase login`, `npx firebase use <project-id>`, `npm run deploy`।)
