@@ -8,6 +8,7 @@ import { Home } from './pages/Home';
 import { HomeArch } from './pages/HomeArch';
 import * as P from './pages/Public';
 import { Admission } from './pages/Admission';
+import { Privacy } from './pages/Privacy';
 import { Login } from './pages/Login';
 import { Student } from './pages/Student';
 
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="principal" element={<P.Principal />} />
           <Route path="contact" element={<P.Contact />} />
           <Route path="admission" element={<Admission />} />
+          <Route path="privacy" element={<Privacy />} />
           <Route path="login" element={<Login />} />
           <Route path="student" element={<Student />} />
           <Route path="*" element={<P.NotFound />} />

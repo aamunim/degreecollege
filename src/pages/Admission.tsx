@@ -97,6 +97,8 @@ export function Admission() {
               }} /></label>,
     preview: photo && <img className="preview" src={photo} alt={t('নির্বাচিত ছবি')} />,
   };
+  // In a new tab, so a half-filled form is not lost.
+  const policy = <p className="muted">{t('আপনার তথ্য কীভাবে রাখা হয়:')} <a href="/privacy" target="_blank">{t('গোপনীয়তা নীতি')}</a></p>;
   if (code) return (
     <PageFrame title={t('আবেদন জমা হয়েছে')}><div className="box success"><p>{t('আপনার ট্র্যাকিং কোড:')}</p><p className="code">{code}</p><p>{t('কোডটি লিখে রাখুন। এই কোড দিয়েই পরে আবেদনের অবস্থা জানতে পারবেন।')}</p><button className="btn" onClick={() => window.print()}>{t('প্রিন্ট করুন')}</button></div></PageFrame>
   );
@@ -111,6 +113,7 @@ export function Admission() {
             {step === 2 && <div className="review">{photo && <img className="preview" src={photo} alt={t('নির্বাচিত ছবি')} />}
               {REVIEW.map((part, k) => <section key={k}><h3>{t(STEPS[k])}<button type="button" className="link" onClick={() => show(k)}>{t('ঠিক করুন')}</button></h3>
                 <dl>{part.filter(([key]) => given[key]).map(([key, label]) => <div key={key}><dt>{t(label)}</dt><dd>{key === 'birthDate' ? fmtDate(given[key]) : key === 'program' ? local(courses.find((c) => c.name === given[key]) ?? { name: given[key] }, 'name') : tr(given[key])}</dd></div>)}</dl></section>)}</div>}
+            {policy}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="actions">{step > 0 && <button type="button" className="btn plain" onClick={() => show(step - 1)}><Icon name="back" size={18} /> {t('আগের ধাপ')}</button>}
               <button className={step < 2 ? 'btn' : 'btn red'} disabled={busy}>{step < 2 ? <>{t('পরের ধাপ')} <Icon name="arrow" size={18} /></> : busy ? t('জমা হচ্ছে…') : t('আবেদন জমা দিন')}</button></div>
@@ -119,6 +122,7 @@ export function Admission() {
           <form className="box form" onSubmit={submit}>
             <h2>{t('আবেদন ফরম')}</h2>
             <div className="fields">{(Object.keys(fields) as (keyof typeof fields)[]).map((k) => <Fragment key={k}>{fields[k]}</Fragment>)}</div>
+            {policy}
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn red" disabled={busy}>{busy ? t('জমা হচ্ছে…') : t('আবেদন জমা দিন')}</button>
           </form>
