@@ -82,6 +82,10 @@ export const starter = {
 
 export const seed = {
   ...starter,
+  // Sample wording and numbers that show the design at its best; never copied to a real site.
+  settings: starter.settings.map((x) => ({ ...x, slideEffect: 'zoom', principalMessage: `আসসালামু আলাইকুম। ভালো ফলের পাশাপাশি ভালো মানুষ গড়াই আমাদের কলেজের সবচেয়ে বড় লক্ষ্য। (নমুনা বাণী, এডমিন প্যানেল থেকে বদলানো যাবে।)`, principalMessageEn: 'Assalamu Alaikum. Our greatest aim is to raise good people as well as good results. (Sample message, to be replaced from the admin panel.)' })),
+  slides: starter.slides.map((x) => (x.id === 's2' ? { ...x, title: 'একাদশ শ্রেণিতে ভর্তি চলছে', titleEn: 'Class XI admission is open', text: 'ঘরে বসেই মোবাইল থেকে আবেদন করুন', textEn: 'Apply from your phone at home', button: 'আবেদন করুন', buttonEn: 'Apply now', link: '/admission' } : x)),
+  courses: starter.courses.map((x, i) => ({ ...x, seats: [300, 150, 200][i] })),
   // Example counts are for the demo only; a real site starts from zero.
   notices: starter.notices.map((n, i) => ({ ...n, views: [128, 94, 156, 73, 210, 187][i] })),
   // Made-up links and dates that would mislead visitors of a real site.

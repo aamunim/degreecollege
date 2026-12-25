@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { activeLang, local, setPrefs, SIZES, t, usePrefs } from './lib/i18n';
 import { store } from './lib/store';
 import { num, fmtDate, byOrder, dialable, today, useList, useSession, useSettings, weekday, whatsappLink } from './lib/util';
-import { Arcade, Icon, Logo } from './ui';
+import { Arcade, Icon, Logo, type IconName } from './ui';
 
 type Item = { label: string; to: string };
 type Entry = Item | { label: string; items: Item[] };
@@ -16,9 +16,10 @@ export function Layout() {
   const courses = [...(useList('courses').data ?? [])].sort(byOrder);
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState('');
+  const [sheet, setSheet] = useState(false);
   const nav = useRef<HTMLElement>(null);
 
-  useEffect(() => { setMenu(false); setOpen(''); }, [location]);
+  useEffect(() => { setMenu(false); setOpen(''); setSheet(false); }, [location]);
   useEffect(() => { document.title = local(s, 'name'); }, [s.name, s.nameEn]);
   useEffect(() => {
     const away = (e: Event) => {
@@ -91,6 +92,8 @@ export function Layout() {
         <div className="wrap copyright">© {num(new Date().getFullYear())} {local(s, 'name')}{t('। সর্বস্বত্ব সংরক্ষিত।')}</div>
       </footer>
       <Floating />
+      <BottomBar more={() => setSheet(true)} open={sheet} />
+      {sheet && <Sheet entries={entries.filter((e) => !('to' in e) || !['/', '/admission'].includes(e.to))} account={account} close={() => setSheet(false)} />}
     </>
   );
 }
@@ -122,16 +125,45 @@ function Controls() {
   );
 }
 
+/** Phones: the four places people come for, always under the thumb. */
+function BottomBar({ more, open }: { more: () => void; open: boolean }) {
+  const item = (to: string, label: string, icon: IconName, name = '') => <NavLink to={to} end={to === '/'} className={({ isActive }) => `${name} ${isActive ? 'active' : ''}`}><span><Icon name={icon} size={24} /></span>{label}</NavLink>;
+  return <nav className="bottom-bar" aria-label={t('দ্রুত মেনু')}>{item('/', t('হোম'), 'home')}{item('/notices', t('নোটিশ'), 'bell')}{item('/admission', t('ভর্তি'), 'form', 'main')}{item('/routine', t('রুটিন'), 'calendar')}
+    <button aria-expanded={open} onClick={more}><span><Icon name="more" size={24} /></span>{t('আরও')}</button></nav>;
+}
+function Sheet({ entries, account, close }: { entries: Entry[]; account: Item; close: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const s = useSettings();
+  const call = dialable(s.phone), chat = whatsappLink(s.whatsapp);
+  useEffect(() => { box.current?.showModal(); }, []);
+  return <dialog className="sheet" ref={box} aria-label={t('মেনু')} onClose={close} onClick={(e) => { if (e.target === box.current) close(); }}><div>
+    <header><b>{t('মেনু')}</b><button aria-label={t('বন্ধ করুন')} onClick={close}><Icon name="close" /></button></header>
+    {(call || chat) && <p className="reach">{call && <a href={`tel:${call}`}><Icon name="phone" /> {t('কল করুন')}</a>}{chat && <a className="chat" href={chat} target="_blank" rel="noreferrer">WhatsApp</a>}</p>}
+    {entries.map((e) => 'to' in e ? <Link key={e.label} className="single" to={e.to}>{e.label} <Icon name="arrow" size={18} /></Link>
+      : <details key={e.label} name="sheet"><summary>{e.label} <Icon name="down" size={18} /></summary><ul>{e.items.map((i) => <li key={i.to}><Link to={i.to}>{i.label}</Link></li>)}</ul></details>)}
+    <Link className="single" to={account.to}>{account.label} <Icon name="person" size={18} /></Link></div></dialog>;
+}
+
 /** Call and WhatsApp. Placeholder numbers show only in the demo, where they explain themselves. */
 function Floating() {
   const s = useSettings();
   const call = dialable(s.phone) && `tel:${dialable(s.phone)}`;
   const chat = whatsappLink(s.whatsapp);
+  // On phones they step aside while the reader moves down, and return on the way up.
+  const [away, setAway] = useState(false);
+  const [top, setTop] = useState(true);
+  const home = useLocation().pathname === '/';
+  useEffect(() => {
+    let last = window.scrollY;
+    const on = () => { const y = window.scrollY; setTop(y < 40); if (Math.abs(y - last) > 8) { setAway(y > last && y > 200); last = y; } };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
   const link = (href: string, name: string, label: string, icon: React.ReactNode) =>
     href ? <a className={name} href={href} aria-label={label} title={label} {...(name === 'chat' && { target: '_blank', rel: 'noreferrer' })}>{icon}</a>
       : store.demo && <button className={name} aria-label={label} title={label} onClick={() => alert(t('এডমিন প্যানেল থেকে আসল নম্বর বসালে বাটনটি চালু হবে।'))}>{icon}</button>;
   return (
-    <div className="floating">
+    <div className={`floating ${away ? 'away' : ''} ${home && top ? 'on-picture' : ''}`}>
       {link(chat, 'chat', t('WhatsApp-এ লিখুন'), <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>)}
       {link(call, 'call', t('কল করুন'), <Icon name="phone" size={25} />)}
     </div>

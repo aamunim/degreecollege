@@ -19,7 +19,7 @@ function openStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 }
 const storage = openStorage();
 
-const KEY = 'college-demo-v7';
+const KEY = 'college-demo-v8';
 const SESSION = 'college-demo-session';
 const load = (): Data => JSON.parse(storage.getItem(KEY) ?? 'null') ?? structuredClone(seed) as unknown as Data;
 const mutate = (fn: (d: Data) => void) => {

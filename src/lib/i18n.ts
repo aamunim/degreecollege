@@ -126,6 +126,12 @@ const ui = {
   'এখনো কোনো ভিডিও যোগ করা হয়নি।': 'No videos yet.',
   'ফোন': 'Phone',
   'ইমেইল': 'Email',
+  'আরও': 'More',
+  'রুটিন': 'Routine',
+  'দ্রুত মেনু': 'Quick menu',
+  'দরজা খুলে কোর্সের তথ্য দেখুন': 'Open a door to see what is inside',
+  'আসন': 'Seats',
+  'সব ছবি': 'All photos',
 } as const;
 
 /** Words that arrive as data: categories, designations, days, subjects and fixed lists. */
