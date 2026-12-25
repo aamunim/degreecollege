@@ -36,7 +36,6 @@ export function Layout() {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away); };
   }, []);
 
-  if (!design) return <Loading />;
   const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: local(p, 'title'), to: `/page/${p.id}` }));
   const clubs = group('club');
   const entries: Entry[] = [
@@ -89,7 +88,9 @@ export function Layout() {
           </ul>
         </div>
       </nav>
-      <main id="main" tabIndex={-1}><Outlet /></main>
+      {/* Until the design is known the page stays out of sight, but already fetches what it needs. */}
+      {!design && <Loading />}
+      <main id="main" tabIndex={-1} hidden={!design}><Outlet /></main>
       <footer className="footer"><Arcade />
         <div className="wrap footer-grid">
           <div><Logo /><p>{local(s, 'name')}</p></div>

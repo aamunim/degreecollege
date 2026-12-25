@@ -60,4 +60,5 @@
 @media (max-width: 480px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { [data-design=arch] .page-body, .faculty, .day ol { animation: none !important; } }
 :root[data-theme=dark] .wall img { filter: brightness(.9); }
+@media (max-width: 760px) { :root:not([data-design]) .nav { visibility: hidden; } }
 @media print { .bottom-bar, .paper { display: none !important; } [data-design=arch] body { padding: 0; } }
