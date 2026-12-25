@@ -35,14 +35,19 @@ service cloud.firestore {
 
     // Public website content
     match /{col}/{id} {
-      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'];
+      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'albums', 'videos', 'videoAlbums', 'events', 'slides', 'routines'];
+      // One photo at a time by its unguessable id, so pictures of unpublished drafts cannot be browsed.
+      allow get: if col == 'photos';
       allow write: if col == 'settings' && isOwner();
-      allow write: if col in ['notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && can('website');
+      allow write: if col in ['notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'albums', 'videos', 'videoAlbums', 'events', 'slides', 'photos', 'routines'] && can('website');
+      // Unpublished notices and news, and phone numbers teachers do not want shown.
+      allow read, write: if col in ['drafts', 'contacts'] && can('website');
+      allow list: if col == 'photos' && can('website');
     }
 
-    // Any visitor may add exactly one to a notice's view count, and change nothing else.
-    match /notices/{id} {
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+    // Any visitor may add exactly one to the view count of a notice or news item, and change nothing else.
+    match /{col}/{id} {
+      allow update: if col in ['notices', 'news'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
         && request.resource.data.views == resource.data.get('views', 0) + 1;
     }
 

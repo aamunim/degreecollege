@@ -1,14 +1,34 @@
 export type Status = 'pending' | 'approved' | 'rejected';
 type Doc = { id: string };
 
-export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string };
-export type Teacher = Doc & { name: string; nameEn?: string; designation: string; designationEn?: string; department: string; departmentEn?: string; kind: 'teacher' | 'staff' | 'retired'; phone: string; email: string; photo: string; order: number };
+export type Attachment = { name: string; url: string };
+
+export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string;
+  /** Last day it is current; afterwards it moves to the archive. A future `date` keeps it off the site until then. */
+  until?: string; urgent?: boolean; poster?: string; photoId?: string; files?: Attachment[] };
+export type Teacher = Doc & { name: string; nameEn?: string; designation: string; designationEn?: string; department: string; departmentEn?: string; kind: 'teacher' | 'staff' | 'retired'; photo: string; order: number;
+  /** Empty here when hidden: this collection is public, so the real ones are then only in `contacts`. */
+  phone: string; email: string; showContact?: boolean;
+  education?: string; educationEn?: string; joined?: string; bio?: string; bioEn?: string };
+export type Contact = Doc & { phone: string; email: string };
 export type Course = Doc & { name: string; nameEn?: string; description: string; descriptionEn?: string; seats: number; order: number };
-export type News = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; image: string; date: string };
+export type News = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; image: string; date: string;
+  category?: string; author?: string; featured?: boolean; views?: number; video?: string;
+  /** More pictures, kept in `photos` so lists stay light. */
+  photoIds?: string[] };
+export type CollegeEvent = Doc & { title: string; titleEn?: string; date: string; place: string; placeEn?: string };
+/** A notice or news item that is not public yet, with the collection it belongs to. */
+export type Draft = Doc & { col: 'notices' | 'news'; [field: string]: unknown };
 export type Page = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; group: 'about' | 'club'; order: number };
 export type FileLink = Doc & { title: string; titleEn?: string; kind: 'syllabus' | 'exam' | 'result' | 'form'; url: string; date: string };
-export type Photo = Doc & { title: string; titleEn?: string; image: string; photoId: string; date: string };
-export type Slide = Doc & { title: string; titleEn?: string; image: string; photoId: string; order: number };
+/** Only photos from before albums existed have a `date`; sorting by it finds exactly those. */
+export type Photo = Doc & { title: string; titleEn?: string; image: string; photoId: string; date?: string; albumId?: string; order?: number };
+export type Album = Doc & { title: string; titleEn?: string; date: string; cover: string; count: number; link?: string };
+export type VideoAlbum = Doc & { title: string; titleEn?: string; date: string };
+export type Video = Doc & { title: string; titleEn?: string; url: string; albumId: string; date: string; image?: string; featured?: boolean; tall?: boolean };
+export type Slide = Doc & { title: string; titleEn?: string; image: string; photoId: string; order: number;
+  text?: string; textEn?: string; button?: string; buttonEn?: string; link?: string; on?: boolean; from?: string; until?: string;
+  focus?: 'top' | 'center' | 'bottom'; mobile?: string; mobileId?: string };
 export type FullPhoto = Doc & { image: string };
 export type Routine = Doc & { program: string; day: string; time: string; subject: string; teacher: string; room: string };
 export type Student = Doc & { name: string; roll: string; program: string; session: string; phone: string };
@@ -28,6 +48,9 @@ export type Settings = Doc & {
   logo?: string; facebook?: string; youtube?: string; map?: string;
   /** Urgent announcement across the top of every public page. */
   alertOn?: boolean; alertText?: string; alertTextEn?: string;
+  slideSeconds?: string; slideEffect?: 'fade' | 'slide' | 'zoom';
+  /** Lets admins pick from Google Photos. Public by design, not a secret. */
+  googleClientId?: string;
 };
 
 /** Parts of the panel an assistant admin can be given. Enforced by firestore.rules. */
@@ -41,7 +64,7 @@ export type Activity = Doc & { uid: string; name: string; action: 'add' | 'edit'
 
 export type Collections = {
   admins: AdminUser; activity: Activity;
-  settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo; slides: Slide;
+  settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo; albums: Album; videoAlbums: VideoAlbum; videos: Video; events: CollegeEvent; slides: Slide; drafts: Draft; contacts: Contact;
   routines: Routine; students: Student; results: Result; attendance: Attendance; fees: Fee;
   photos: FullPhoto; admissions: Admission; admissionStatus: AdmissionStatus;
 };

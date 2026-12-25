@@ -11,7 +11,7 @@ export const defaultSettings: Settings = {
   principalName: 'অধ্যক্ষের নাম', principalPhoto: portraits[0],
   principalMessage:
     'আসসালামু আলাইকুম। হাজী কেরামত আলী ডিগ্রী কলেজের ওয়েবসাইটে আপনাকে স্বাগতম। এটি একটি নমুনা বাণী। এডমিন প্যানেলের "কলেজের তথ্য" থেকে অধ্যক্ষের নাম, ছবি ও বাণী বসিয়ে দিন।',
-  admissionOpen: true,
+  admissionOpen: true, slideEffect: 'fade', slideSeconds: '6',
 };
 
 const page = (id: string, title: string, titleEn: string, group: 'about' | 'club', order: number) => ({
@@ -28,7 +28,8 @@ const routine = (id: string, program: string, day: string, time: string, subject
   id, program, day, time, subject, teacher: '', room: '১০১',
 });
 
-const photo = (id: string, title: string, titleEn: string, date: string, image: string) => ({ id, title, titleEn, date, image, photoId: '' });
+const photo = (id: string, title: string, titleEn: string, albumId: string, order: number, image: string) => ({ id, title, titleEn, albumId, order, image, photoId: '' });
+const inDays = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA');
 const slide = (order: number, title: string, titleEn: string, image: string) => ({ id: `s${order}`, title, titleEn, image, photoId: '', order });
 
 /** Public sample content. Also offered to an admin whose Firestore is still empty. */
@@ -67,10 +68,15 @@ export const starter = {
     routine('r3', 'এইচএসসি', 'সোমবার', '10:00', 'আইসিটি'), routine('r4', 'ডিগ্রী (পাস)', 'রবিবার', '11:30', 'রাষ্ট্রবিজ্ঞান'),
   ],
   slides: [slide(1, '', '', CAMPUS), slide(2, 'কলেজ লাইব্রেরি', 'College library', scenes.library), slide(3, 'শহীদ দিবসে শ্রদ্ধা', "Tribute on Martyrs' Day", scenes.minar), slide(4, 'কলেজের পুকুরে শাপলা', 'Water lilies in the college pond', scenes.pond)],
+  albums: [
+    { id: 'al1', title: 'আমাদের ক্যাম্পাস', titleEn: 'Our campus', date: '2026-12-05', cover: scenes.pond, count: 4 },
+    { id: 'al2', title: 'দিবস ও উৎসব', titleEn: 'Days and festivals', date: '2026-12-16', cover: scenes.monument, count: 4 },
+  ],
   gallery: [
-    photo('g1', 'শহীদ দিবসে শ্রদ্ধা', "Tribute on Martyrs' Day", '2026-12-05', scenes.minar), photo('g2', 'কলেজ লাইব্রেরি', 'College library', '2026-12-04', scenes.library),
-    photo('g3', 'বিজ্ঞানাগার', 'Science laboratory', '2026-12-03', scenes.lab), photo('g4', 'কলেজের পুকুর', 'The college pond', '2026-12-02', scenes.pond),
-    photo('g5', 'নবীনবরণ', "Freshers' welcome", '2026-12-01', scenes.welcome),
+    photo('g4', 'কলেজের পুকুর', 'The college pond', 'al1', 1, scenes.pond), photo('g2', 'কলেজ লাইব্রেরি', 'College library', 'al1', 2, scenes.library),
+    photo('g3', 'বিজ্ঞানাগার', 'Science laboratory', 'al1', 3, scenes.lab), photo('g6', 'কলেজ মাঠ', 'The college field', 'al1', 4, scenes.football),
+    photo('g7', 'বিজয় দিবস', 'Victory Day', 'al2', 1, scenes.monument), photo('g1', 'শহীদ দিবসে শ্রদ্ধা', "Tribute on Martyrs' Day", 'al2', 2, scenes.minar),
+    photo('g5', 'নবীনবরণ', "Freshers' welcome", 'al2', 3, scenes.welcome), photo('g8', 'ফুটবল প্রতিযোগিতা', 'Football tournament', 'al2', 4, scenes.football),
   ],
 } satisfies Partial<{ [C in keyof Collections]: Collections[C][] }>;
 
@@ -78,7 +84,20 @@ export const seed = {
   ...starter,
   // Example counts are for the demo only; a real site starts from zero.
   notices: starter.notices.map((n, i) => ({ ...n, views: [128, 94, 156, 73, 210, 187][i] })),
-  files: [],
+  // Made-up links and dates that would mislead visitors of a real site.
+  events: [
+    { id: 'e1', title: 'নতুন বছরের বই উৎসব', titleEn: 'New year book festival', date: inDays(7), place: 'কলেজ মাঠ', placeEn: 'College field' },
+    { id: 'e2', title: 'পিঠা উৎসব', titleEn: 'Pitha festival', date: inDays(20), place: 'কলেজ প্রাঙ্গণ', placeEn: 'College grounds' },
+    { id: 'e3', title: 'অভিভাবক সমাবেশ', titleEn: 'Guardians’ meeting', date: inDays(34), place: 'মিলনায়তন', placeEn: 'Auditorium' },
+  ],
+  videoAlbums: [{ id: 'va1', title: 'ক্রীড়া ও প্রতিযোগিতা', titleEn: 'Sports and competitions', date: '2026-12-10' }, { id: 'va2', title: 'ক্লাস ও লেকচার', titleEn: 'Classes and lectures', date: '2026-11-30' }],
+  videos: [
+    { id: 'v1', title: 'বার্ষিক ক্রীড়া: উদ্বোধনী অনুষ্ঠান', titleEn: 'Annual sports: opening ceremony', url: 'https://youtu.be/sampleVideo', albumId: 'va1', date: '2026-12-10', image: scenes.football, featured: true },
+    { id: 'v2', title: 'বিজয় দিবসের আয়োজন', titleEn: 'Victory Day programme', url: 'https://youtu.be/sampleVideo', albumId: 'va1', date: '2026-12-16', image: scenes.monument },
+    { id: 'v3', title: 'রসায়ন: ব্যবহারিক ক্লাস', titleEn: 'Chemistry: practical class', url: 'https://youtu.be/sampleVideo', albumId: 'va2', date: '2026-11-30', image: scenes.lab },
+    { id: 'v4', title: 'বাংলা কবিতা পাঠ ও আলোচনা', titleEn: 'Bangla poetry reading', url: 'https://youtu.be/sampleVideo', albumId: 'va2', date: '2026-11-22', image: scenes.library },
+  ],
+  drafts: [], contacts: [], files: [],
   admins: [
     { id: 'admin', name: 'প্রধান এডমিন', email: 'admin@example.com', designation: 'অফিস প্রধান', phone: '', photo: '', role: 'owner', active: true },
     { id: 'helper', name: 'নমুনা সহকারী', email: 'helper@example.com', designation: 'অফিস সহকারী', phone: '', photo: '', role: 'editor', areas: ['website'], active: true },

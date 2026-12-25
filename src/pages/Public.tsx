@@ -1,70 +1,176 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { local, t, tr } from '../lib/i18n';
-import { num, fmtDate, byDate, byOrder, countView, isNew, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
-import type { News, Photo, Teacher } from '../lib/types';
+import { plain, Rich } from '../lib/rich';
+import type { Album, CollegeEvent, News, Notice, Teacher } from '../lib/types';
+import { num, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
+import { videoSource } from '../lib/video';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
+import { Cover, VideoCard, Viewer } from '../viewer';
 import { ContactLines } from '../Layout';
 
 export const Person = ({ t: p }: { t: Teacher }) => (
   <article className="person">
-    <Avatar src={p.photo} name={local(p, 'name')} /><h3>{local(p, 'name')}</h3><p>{local(p, 'designation')}</p>
+    <Link to={`/teacher/${p.id}`}><Avatar src={p.photo} name={local(p, 'name')} /><h3>{local(p, 'name')}</h3></Link><p>{local(p, 'designation')}</p>
     {p.department && <p>{local(p, 'department')}</p>}
-    {p.phone && <a href={`tel:${p.phone}`}>{p.phone}</a>}{p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
   </article>
 );
 export const NewsCard = ({ n }: { n: News }) => (
-  <Link className="news" to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<div><h3>{local(n, 'title')}</h3><p>{local(n, 'body')}</p></div><small>{fmtDate(n.date)}</small></Link>
+  <Link className="news" to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<div>{n.category && <small className="kicker">{tr(n.category)}</small>}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p></div><small>{fmtDate(n.date)}</small></Link>
 );
+export const NoticeRow = ({ n }: { n: Notice }) => (
+  <li><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{n.urgent ? <b className="new urgent">{t('জরুরি')}</b> : isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
+);
+const Chips = ({ list, now, pick }: { list: [key: string, label: string][]; now: string; pick: (k: string) => void }) =>
+  <div className="filters">{list.map(([k, l]) => <button key={k} aria-pressed={k === now} onClick={() => pick(k)}>{l}</button>)}</div>;
+const Find = ({ label, value, change }: { label: string; value: string; change: (v: string) => void }) =>
+  <label className="find"><Icon name="search" /><input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => change(e.target.value)} /></label>;
 
 export function Notices() {
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? '';
+  const [search, setSearch] = useState('');
+  const [month, setMonth] = useState('');
+  const [old, setOld] = useState(false);
   const q = useList('notices');
   const options = ['', 'সাধারণ', ...(useList('courses').data ?? []).map((c) => c.name)];
+  const ended = q.data?.some((n) => phase(n.date, n.until) === 'ended');
+  const group = q.data?.filter((n) => phase(n.date, n.until) === (old ? 'ended' : 'live') && (!category || n.category === category));
+  const months = [...new Set(group?.map((n) => n.date.slice(0, 7)))].sort().reverse();
+  const wanted = en(search).toLowerCase();
   return (
-    <PageFrame title={t('নোটিশ বোর্ড')}>
-      <div className="filters">{options.map((o) => <button key={o} aria-pressed={o === category} onClick={() => setParams(o ? { category: o } : {})}>{o ? tr(o) : t('সকল')}</button>)}</div>
-      <Each q={{ ...q, data: q.data?.filter((n) => !category || n.category === category) }} empty={t('এই বিভাগে কোনো নোটিশ নেই।')}>{(rows) => (
-        <div className="panel"><ul className="notices">{[...rows].sort(byDate).map((n) => (
-          <li key={n.id}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
-        ))}</ul></div>
+    <PageFrame title={old ? t('পুরোনো নোটিশ') : t('নোটিশ বোর্ড')}>
+      <div className="finder"><Find label={t('নোটিশ খুঁজুন')} value={search} change={setSearch} />
+        <select aria-label={t('মাস')} value={months.includes(month) ? month : ''} onChange={(e) => setMonth(e.target.value)}><option value="">{t('সব মাস')}</option>{months.map((m) => <option key={m} value={m}>{fmtDate(m)}</option>)}</select>
+        {ended && <button className="btn plain" onClick={() => { setOld(!old); setMonth(''); }}>{old ? t('চলতি নোটিশ') : t('পুরোনো নোটিশ')}</button>}</div>
+      <Chips list={options.map((o) => [o, o ? tr(o) : t('সকল')])} now={category} pick={(o) => setParams(o ? { category: o } : {})} />
+      <Each q={{ ...q, data: group?.filter((n) => (!months.includes(month) || n.date.startsWith(month)) && en(`${n.title} ${n.titleEn ?? ''} ${plain(n.body)}`).toLowerCase().includes(wanted)) }} empty={search || month ? t('কোনো নোটিশ মেলেনি।') : t('এই বিভাগে কোনো নোটিশ নেই।')}>{(rows) => (
+        <div className="panel"><ul className="notices">{[...rows].sort(byDate).map((n) => <NoticeRow key={n.id} n={n} />)}</ul></div>
       )}</Each>
     </PageFrame>
   );
 }
 
-function Article({ col, back }: { col: 'notices' | 'news'; back: string }) {
-  const { data, error } = useDoc(col, useParams().id!);
-  const [justCounted, setJustCounted] = useState(false);
-  const noticeId = col === 'notices' ? data?.id : undefined;
-  useEffect(() => {
-    // A failed count must never get in the way of reading the notice.
-    if (noticeId) countView(noticeId).then(setJustCounted, () => {});
-  }, [noticeId]);
-  if (error) return <PageFrame title={t('সমস্যা হয়েছে')}><p>{t('তথ্য আনা যায়নি। একটু পরে আবার চেষ্টা করুন।')}</p></PageFrame>;
-  if (data === undefined) return <Loading />;
-  if (!data) return <NotFound />;
-  return (
-    <PageFrame title={local(data, 'title')}>
-      <article className="prose"><p className="muted">{fmtDate(data.date)}{'category' in data && <> · {tr(data.category)} <Views n={(data.views ?? 0) + (justCounted ? 1 : 0)} /></>}</p>
-        {'image' in data && data.image && <img src={data.image} alt="" />}<p>{local(data, 'body')}</p>{'url' in data && data.url && <p><a className="btn" href={data.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {t('সংযুক্ত ফাইল দেখুন')}</a></p>}</article>
-      <p className="actions"><Link className="btn" to={back}><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link><button className="btn plain" onClick={() => window.print()}>{t('প্রিন্ট করুন')}</button></p>
-    </PageFrame>
-  );
+function Share({ title }: { title: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = window.location.href;
+  const copy = () => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }, () => {});
+  return <div className="share"><b><Icon name="share" size={18} /> {t('শেয়ার করুন')}</b>
+    <a className="btn plain" href={`https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+    <a className="btn plain" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">Facebook</a>
+    <button className="btn plain" onClick={copy} aria-live="polite">{copied ? t('কপি হয়েছে') : t('লিংক কপি করুন')}</button>
+    <button className="btn plain" onClick={() => window.print()}>{t('প্রিন্ট করুন')}</button></div>;
 }
-export const NoticeView = () => <Article col="notices" back="/notices" />;
-export const NewsView = () => <Article col="news" back="/news" />;
-export const NewsList = () => (
-  <PageFrame title={t('সংবাদ এবং ইভেন্ট')}><Each q={useList('news')} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="cards three">{[...rows].sort(byDate).map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each></PageFrame>
-);
+/** One notice or news item; counts the visit once it is known to be public. */
+function useArticle<C extends 'notices' | 'news'>(col: C) {
+  const q = useDoc(col, useParams().id!);
+  const [extra, setExtra] = useState(0);
+  const hidden = q.data && !isPublished(q.data as Notice);
+  const id = q.data && !hidden ? q.data.id : '';
+  useEffect(() => {
+    setExtra(0);
+    // A failed count must never get in the way of reading.
+    if (id) countView(col, id).then((counted) => setExtra(counted ? 1 : 0), () => {});
+  }, [col, id]);
+  if (q.error) return { state: <PageFrame title={t('সমস্যা হয়েছে')}><p>{t('তথ্য আনা যায়নি। একটু পরে আবার চেষ্টা করুন।')}</p></PageFrame> };
+  if (q.data === undefined) return { state: <Loading /> };
+  if (!q.data || hidden) return { state: <NotFound /> };
+  return { data: q.data, views: (q.data.views ?? 0) + extra };
+}
+function Poster({ image, photoId, title }: { image: string; photoId?: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const src = useFullPhoto({ photoId, image });
+  return <><button className="poster" aria-label={t('ছবিটি বড় করে দেখুন')} onClick={() => setOpen(true)}><img src={src} alt={title} /></button>{open && <Viewer photos={[{ id: 'poster', image, photoId }]} start={0} close={() => setOpen(false)} />}</>;
+}
+export function NoticeView() {
+  const { state, data: n, views } = useArticle('notices');
+  if (!n) return state;
+  const title = local(n, 'title');
+  const files = n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : [];
+  return <PageFrame title={title}>
+    <div className={n.poster ? 'reader' : ''}><article className="prose">
+      <p className="muted">{fmtDate(n.date)} · {tr(n.category)} <Views n={views} /></p>
+      {n.urgent && <p className="urgent-note">{t('এটি একটি জরুরি নোটিশ')}</p>}
+      {phase(n.date, n.until) === 'ended' && <p className="muted">{t('এই নোটিশের মেয়াদ শেষ হয়েছে।')}</p>}
+      <Rich text={local(n, 'body')} />
+      {files.length > 0 && <ul className="attached">{files.filter((f) => /^https?:/i.test(f.url)).map((f, i) => <li key={i}><a className="btn" href={f.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {f.name || t('সংযুক্ত ফাইল দেখুন')}</a></li>)}</ul>}
+    </article>{n.poster && <Poster image={n.poster} photoId={n.photoId} title={title} />}</div>
+    <Share title={title} />
+    <p><Link className="btn" to="/notices"><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link></p>
+  </PageFrame>;
+}
+const Tile = ({ id, open }: { id: string; open: () => void }) => { const src = useFullPhoto({ photoId: id, image: '' }); return <button onClick={open} aria-label={t('ছবিটি বড় করে দেখুন')}>{src ? <img src={src} alt="" /> : <span className="no-cover" />}</button>; };
+export function NewsView() {
+  const { state, data: n, views } = useArticle('news');
+  const others = useList('news', { sort: ['date', 'desc'], limit: 8 }).data;
+  const [open, setOpen] = useState<number | null>(null);
+  if (!n) return state;
+  const title = local(n, 'title');
+  const more = others?.filter((x) => x.id !== n.id && isPublished(x)).sort((a, b) => Number(b.category === n.category) - Number(a.category === n.category)).slice(0, 3) ?? [];
+  const ids = n.photoIds ?? [];
+  return <PageFrame title={title}>
+    <article className="story">
+      <p className="muted">{[n.category && tr(n.category), fmtDate(n.date), n.author].filter(Boolean).join(' · ')} <Views n={views} /></p>
+      {n.image && <img className="lead" src={n.image} alt="" />}
+      <Rich text={local(n, 'body')} />
+      {ids.length > 0 && <div className="photos">{ids.map((id, i) => <Tile key={id} id={id} open={() => setOpen(i)} />)}</div>}
+      {n.video && <VideoCard video={{ id: 'v', title: n.title, titleEn: n.titleEn, url: n.video, albumId: '', date: n.date, image: videoSource(n.video)?.cover || n.image }} />}
+    </article>
+    {open !== null && <Viewer photos={ids.map((id) => ({ id, photoId: id }))} start={open} close={() => setOpen(null)} />}
+    <Share title={title} />
+    {more.length > 0 && <><h2 className="sub">{t('আরও সংবাদ')}</h2><div className="cards three">{more.map((x) => <NewsCard key={x.id} n={x} />)}</div></>}
+    <p className="after"><Link className="btn" to="/news"><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link></p>
+  </PageFrame>;
+}
+export function useUpcoming(limit: number) {
+  const rows = useList('events', { sort: ['date', 'desc'], limit: 30 }).data;
+  return (rows ?? []).filter((e) => daysUntil(e.date) >= 0).reverse().slice(0, limit);
+}
+export const Events = ({ rows }: { rows: CollegeEvent[] }) => <ul className="events">{rows.map((e) => { const d = daysUntil(e.date); return (
+  <li key={e.id}><DateBadge iso={e.date} /><span><b>{local(e, 'title')}</b>{e.place && <small><Icon name="pin" size={15} /> {local(e, 'place')}</small>}<em>{d ? `${num(d)} ${t('দিন বাকি')}` : t('আজ')}</em></span></li>); })}</ul>;
+export function NewsList() {
+  const q = useList('news');
+  const [category, setCategory] = useState('');
+  const events = useUpcoming(12);
+  const shown = q.data?.filter(isPublished);
+  const kinds = [...new Set(shown?.map((n) => n.category ?? '').filter(Boolean))];
+  return <PageFrame title={t('সংবাদ এবং ইভেন্ট')}>
+    {events.length > 0 && <><h2 className="sub">{t('আসন্ন অনুষ্ঠান')}</h2><Events rows={events} /><h2 className="sub">{t('সংবাদ')}</h2></>}
+    {kinds.length > 1 && <Chips list={[['', t('সকল')], ...kinds.map((k): [string, string] => [k, tr(k)])]} now={category} pick={setCategory} />}
+    <Each q={{ ...q, data: shown?.filter((n) => !category || n.category === category) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="cards three">{[...rows].sort(byDate).map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+  </PageFrame>;
+}
 
 export function People() {
   const kind = useParams().kind ?? '';
+  const [search, setSearch] = useState('');
   const title = { teacher: t('শিক্ষকমন্ডলী'), staff: t('আমাদের কর্মীরা'), retired: t('অবসরপ্রাপ্ত শিক্ষকমন্ডলী') }[kind];
   const q = useList('teachers');
   if (!title) return <NotFound />;
-  return <PageFrame title={title}><Each q={{ ...q, data: q.data?.filter((p) => p.kind === kind) }} empty={t('এখনো তথ্য যোগ করা হয়নি।')}>{(rows) => <div className="cards four">{[...rows].sort(byOrder).map((p) => <Person key={p.id} t={p} />)}</div>}</Each></PageFrame>;
+  const wanted = search.trim().toLowerCase();
+  const all = q.data?.filter((p) => p.kind === kind);
+  return <PageFrame title={title}>
+    {(all?.length ?? 0) > 4 && <div className="finder"><Find label={t('নাম বা বিভাগ দিয়ে খুঁজুন')} value={search} change={setSearch} /></div>}
+    <Each q={{ ...q, data: all?.filter((p) => [p.name, p.nameEn, p.designation, p.department, p.departmentEn, tr(p.department)].join(' ').toLowerCase().includes(wanted)) }} empty={wanted ? t('কাউকে পাওয়া যায়নি।') : t('এখনো তথ্য যোগ করা হয়নি।')}>{(rows) => {
+      const sorted = [...rows].sort(byOrder);
+      // Departments appear in the order of their first person, so the principal stays on top.
+      return <div className="depts">{[...new Set(sorted.map((p) => p.department))].map((d) => { const group = sorted.filter((p) => p.department === d); return <section key={d} style={{ '--n': Math.min(4, group.length) } as React.CSSProperties}>
+        <h2>{d ? local(group[0], 'department') : kind === 'staff' ? t('অফিস') : t('প্রশাসন')}</h2><div>{group.map((p) => <article key={p.id} className="person"><Link to={`/teacher/${p.id}`}><Avatar src={p.photo} name={local(p, 'name')} /><h3>{local(p, 'name')}</h3></Link><p>{local(p, 'designation')}</p></article>)}</div></section>; })}</div>;
+    }}</Each></PageFrame>;
+}
+export function PersonView() {
+  const { data: p, error } = useDoc('teachers', useParams().id!);
+  const classes = useList('routines', p ? { where: ['teacher', p.name] } : null).data;
+  if (p === undefined && !error) return <Loading />;
+  if (!p) return <NotFound />;
+  const facts: [string, ReactNode][] = [[t('শিক্ষাগত যোগ্যতা'), p.education && local({ ...p, education: p.education }, 'education')], [t('যোগদান'), p.joined && fmtDate(p.joined)],
+    [t('ফোন'), p.phone && <a href={`tel:${p.phone}`}>{p.phone}</a>], [t('ইমেইল'), p.email && <a href={`mailto:${p.email}`}>{p.email}</a>]];
+  return <PageFrame title={local(p, 'name')}><div className="profile"><Avatar src={p.photo} name={local(p, 'name')} /><div>
+    <p className="role">{[local(p, 'designation'), p.department && local(p, 'department')].filter(Boolean).join(', ')}</p>
+    <dl>{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {p.bio && <Rich text={local({ ...p, bio: p.bio }, 'bio')} />}
+    {classes && classes.length > 0 && <><h2>{t('ক্লাস রুটিন')}</h2><div className="scroll"><table><thead><tr><th>{t('দিন')}</th><th>{t('সময়')}</th><th>{t('কোর্স')}</th><th>{t('বিষয়')}</th><th>{t('কক্ষ')}</th></tr></thead><tbody>{[...classes].sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.time.localeCompare(b.time)).map((r) => <tr key={r.id}><td>{tr(r.day)}</td><td>{num(r.time)}</td><td>{tr(r.program)}</td><td>{tr(r.subject)}</td><td>{tr(r.room) || '-'}</td></tr>)}</tbody></table></div></>}
+  </div></div><p className="after"><Link className="btn plain" to={`/people/${p.kind}`}><Icon name="back" size={18} />{' '}{t('সবাইকে দেখুন')}</Link></p></PageFrame>;
 }
 export const Courses = () => (
   <PageFrame title={t('কোর্সসমূহ')}><Each q={useList('courses')} empty={t('এখনো তথ্য যোগ করা হয়নি।')}>{(rows) => (
@@ -95,23 +201,58 @@ export function Files() {
     <ul className="files">{[...rows].sort(byDate).map((f) => <li key={f.id}><a href={/^https?:/i.test(f.url) ? f.url : undefined} target="_blank" rel="noreferrer"><Icon name="exam" /> {local(f, 'title')}</a><small>{fmtDate(f.date)}</small></li>)}</ul>
   )}</Each></PageFrame>;
 }
+/** ৪টি ছবি, but 4 photos. */
+const many = (n: number, key: 'টি ছবি' | 'টি ভিডিও') => num(n) + `${t(key)}`.replace(/^(?=\w)/, ' ');
+const AlbumCard = ({ to, cover, title, note, play }: { to: string; cover: ReactNode; title: string; note: string; play?: boolean }) =>
+  <Link className="album" to={to}><span className="shot">{cover}{play && <i><Icon name="play" size={24} /></i>}</span><b>{title}</b><small>{note}</small></Link>;
+const picture = (src?: string) => (src ? <img src={src} alt="" loading="lazy" /> : <span className="no-cover" />);
+export const PhotoAlbum = ({ a }: { a: Album }) => <AlbumCard to={`/gallery/${a.id}`} cover={picture(a.cover)} title={local(a, 'title')} note={`${many(a.count, 'টি ছবি')} · ${fmtDate(a.date)}`} />;
 export function Gallery() {
-  const [open, setOpen] = useState<Photo | null>(null);
-  const full = useFullPhoto(open ?? undefined);
-  return (
-    <PageFrame title={t('ফটো গ্যালারী')}>
-      <Each q={useList('gallery')} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(rows) => (
-        <div className="photos">{[...rows].sort(byDate).map((p) => <button key={p.id} onClick={() => setOpen(p)}><img src={p.image} alt={local(p, 'title')} loading="lazy" /></button>)}</div>
-      )}</Each>
-      {open && <dialog className="lightbox" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(null)} onClick={() => setOpen(null)}><img src={full} alt={local(open, 'title')} /><p>{local(open, 'title')}</p><button className="btn">{t('বন্ধ করুন')}</button></dialog>}
-    </PageFrame>
-  );
+  const albums = useList('albums'), loose = useList('gallery', { sort: ['date', 'desc'] });
+  const rows = albums.data && loose.data && [...albums.data.filter((a) => a.count > 0).sort(byDate).map((a) => <PhotoAlbum key={a.id} a={a} />),
+    ...(loose.data.length ? [<AlbumCard key="other" to="/gallery/other" cover={picture(loose.data[0].image)} title={t('অন্যান্য ছবি')} note={`${many(loose.data.length, 'টি ছবি')}`} />] : [])];
+  return <PageFrame title={t('ফটো গ্যালারী')}><Each q={{ data: rows, error: albums.error || loose.error, reload: () => { albums.reload(); loose.reload(); } }} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(cards) => <div className="albums">{cards}</div>}</Each></PageFrame>;
+}
+export function AlbumView() {
+  const id = useParams().id!;
+  const other = id === 'other';
+  const album = useDoc('albums', other ? '' : id);
+  const q = useList('gallery', other ? { sort: ['date', 'desc'] } : { where: ['albumId', id] });
+  const [open, setOpen] = useState<{ at: number; play?: boolean } | null>(null);
+  if (!other && album.data === undefined && !album.error) return <Loading />;
+  if (!other && !album.data) return <NotFound />;
+  const a = album.data;
+  const rows = q.data && (other ? q.data : [...q.data].sort((x, y) => (x.order ?? 0) - (y.order ?? 0)));
+  return <PageFrame title={a ? local(a, 'title') : t('অন্যান্য ছবি')}>
+    <Each q={{ ...q, data: rows }} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(photos) => <>
+      <div className="album-head"><p className="muted">{many(photos.length, 'টি ছবি')}{a && ` · ${fmtDate(a.date)}`}</p>{photos.length > 1 && <button className="btn" onClick={() => setOpen({ at: 0, play: true })}><Icon name="play" size={18} /> {t('স্লাইড শো')}</button>}
+        {a?.link && /^https:/.test(a.link) && <a className="btn plain" href={a.link} target="_blank" rel="noreferrer">{t('Google Photos-এ পুরো অ্যালবাম')}</a>}</div>
+      <div className="photos mix">{photos.map((p, i) => <button key={p.id} onClick={() => setOpen({ at: i })}><img src={p.image} alt={local(p, 'title') || `${t('ছবি')} ${num(i + 1)}`} loading="lazy" /></button>)}</div>
+      {open && <Viewer photos={photos} start={open.at} playing={open.play} close={() => setOpen(null)} />}</>}</Each>
+    <p className="after"><Link className="btn plain" to="/gallery"><Icon name="back" size={18} />{' '}{t('সব অ্যালবাম')}</Link></p>
+  </PageFrame>;
+}
+export function Videos() {
+  const id = useParams().id;
+  const q = useList('videos'), albums = useList('videoAlbums');
+  const all = q.data && [...q.data].sort(byDate);
+  if (id) {
+    const a = albums.data?.find((x) => x.id === id);
+    if (!albums.data && !albums.error) return <Loading />;
+    if (!a) return <NotFound />;
+    return <PageFrame title={local(a, 'title')}><Each q={{ ...q, data: all?.filter((v) => v.albumId === id) }} empty={t('এখনো কোনো ভিডিও যোগ করা হয়নি।')}>{(rows) => <div className="vids">{rows.map((v) => <VideoCard key={v.id} video={v} />)}</div>}</Each>
+      <p className="after"><Link className="btn plain" to="/videos"><Icon name="back" size={18} />{' '}{t('সব ভিডিও')}</Link></p></PageFrame>;
+  }
+  const folders = (albums.data ?? []).map((a) => ({ a, rows: all?.filter((v) => v.albumId === a.id) ?? [] })).filter((x) => x.rows.length).sort((x, y) => byDate(x.a, y.a));
+  return <PageFrame title={t('ভিডিও গ্যালারি')}>
+    {folders.length > 0 && <><h2 className="sub">{t('ভিডিও অ্যালবাম')}</h2><div className="albums">{folders.map(({ a, rows }) => <AlbumCard key={a.id} play to={`/videos/${a.id}`} cover={<Cover video={rows[0]} />} title={local(a, 'title')} note={`${many(rows.length, 'টি ভিডিও')}`} />)}</div><h2 className="sub">{t('সব ভিডিও')}</h2></>}
+    <Each q={{ ...q, data: all }} empty={t('এখনো কোনো ভিডিও যোগ করা হয়নি।')}>{(rows) => <div className="vids">{rows.map((v) => <VideoCard key={v.id} video={v} />)}</div>}</Each></PageFrame>;
 }
 export function PageView() {
   const { data, error } = useDoc('pages', useParams().id!);
   if (data === undefined && !error) return <Loading />;
   if (!data) return <NotFound />;
-  return <PageFrame title={local(data, 'title')}><article className="prose"><p>{local(data, 'body')}</p></article></PageFrame>;
+  return <PageFrame title={local(data, 'title')}><article className="prose"><Rich text={local(data, 'body')} /></article></PageFrame>;
 }
 export function Principal() {
   const s = useSettings();

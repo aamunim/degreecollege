@@ -24,7 +24,7 @@ export function Dashboard() {
     [adm, 'নতুন ভর্তির আবেদন', waiting, 'admissions', 'inbox', 'maroon'], [stu, 'মোট শিক্ষার্থী', students, 'students', 'cap', 'teal'], [stu, 'বকেয়া ফি', unpaid, 'fees', 'money', 'gold'],
     [site, 'মোট নোটিশ', notices, 'notices', 'bell', 'blue'], [site, 'শিক্ষক', teachers, 'teachers', 'people', 'teal'], [site, 'গ্যালারির ছবি', photos, 'gallery', 'photo', 'maroon']];
   const quick: [boolean, string, string, GlyphName, boolean][] = [
-    [site, 'নোটিশ দিন', 'notices', 'bell', true], [site, 'সংবাদ লিখুন', 'news', 'news', true], [site, 'স্লাইডার ছবি', 'slides', 'slides', false], [stu, 'শিক্ষার্থী যোগ', 'students', 'cap', true],
+    [site, 'নোটিশ দিন', 'notices', 'bell', true], [site, 'সংবাদ লিখুন', 'news', 'news', true], [site, 'ছবির অ্যালবাম', 'gallery', 'photo', false], [site, 'ভিডিও দিন', 'videos', 'video', true], [stu, 'শিক্ষার্থী যোগ', 'students', 'cap', true],
     [stu, 'ফি যোগ', 'fees', 'money', true], [owner, 'জরুরি ঘোষণা', 'settings?tab=alert', 'alert', false]];
   return <>
     <section className="hero-card"><div><p>{weekday()}, {fmtDate(today())}</p><h2>{greeting()}, {me.name || 'এডমিন'}</h2>
@@ -47,7 +47,7 @@ function Starter() {
     setFailed(false);
     try {
       // Settings last: its absence is what keeps this button available after a partial failure.
-      const order = ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'gallery', 'slides', 'settings'] as const;
+      const order = ['courses', 'pages', 'notices', 'news', 'teachers', 'routines', 'albums', 'gallery', 'slides', 'settings'] as const;
       for (const [k, col] of order.entries()) { setStep(`${num(k + 1)}/${num(order.length)} বসানো হচ্ছে…`); await store.saveMany(col, starter[col] as never); refresh(col as Col); }
       log(me, 'add', 'নমুনা তথ্য বসানো হয়েছে');
     } catch { setFailed(true); }
