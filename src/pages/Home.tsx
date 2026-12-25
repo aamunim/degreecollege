@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { local, t, tr } from '../lib/i18n';
 import { CAMPUS } from '../lib/samples';
 import type { Notice, Slide } from '../lib/types';
-import { num, byDate, byOrder, isCurrent, isPublished, slideOn, useFullPhoto, useList, useSettings } from '../lib/util';
+import { num, byDate, byOrder, isCurrent, isPublished, slideOn, useFullPhoto, useList, useSettings, keyOf } from '../lib/util';
 import { Avatar, DateBadge, Each, Icon, Views, type IconName } from '../ui';
 import { VideoCard } from '../viewer';
 import { Events, NewsCard, NoticeRow, Person, PhotoAlbum, useUpcoming } from './Public';
@@ -82,7 +82,7 @@ export function Hero() {
 /** The latest notices, moving slowly under the menu. Stops under the pointer or keyboard focus. */
 export function Ticker({ rows }: { rows: Notice[] }) {
   if (!rows.length) return null;
-  const items = (copy: boolean) => <span aria-hidden={copy}>{rows.map((n) => <Link key={n.id} to={`/notices/${n.id}`} tabIndex={copy ? -1 : undefined}>{n.urgent && <b>{t('জরুরি')}</b>}{local(n, 'title')}</Link>)}</span>;
+  const items = (copy: boolean) => <span aria-hidden={copy}>{rows.map((n) => <Link key={n.id} to={`/notices/${keyOf(n)}`} tabIndex={copy ? -1 : undefined}>{n.urgent && <b>{t('জরুরি')}</b>}{local(n, 'title')}</Link>)}</span>;
   return <div className="ticker"><strong>{t('সর্বশেষ')}</strong><div><p>{items(false)}{items(true)}</p></div></div>;
 }
 
@@ -135,7 +135,7 @@ export function Home() {
           <Title to="/notices" more={t('সকল নোটিশ')}>{t('নোটিশ বোর্ড')}</Title>
           <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')}>{([first, ...rest]) => (
             <div className="board">
-              <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
+              <Link className="lead-notice" to={`/notices/${keyOf(first)}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
               <ul className="notices">{rest.slice(0, 6).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
             </div>
           )}</Each>

@@ -48,7 +48,7 @@ const ui = {
   'নোটিশ': 'Notices', 'সকল নোটিশ': 'All notices', 'একাডেমিক কর্নার': 'Academic Corner', 'কোর্সসমূহ': 'Courses', 'সিলেবাস': 'Syllabus',
   'ক্লাস রুটিন': 'Class Routine', 'পরীক্ষার রুটিন': 'Exam Routine', 'পরীক্ষার ফলাফল': 'Exam Results', 'ফর্ম ও ফাইল': 'Forms & Files',
   'সংবাদ': 'News', 'ক্লাব ও সংগঠন': 'Clubs', 'গ্যালারী': 'Gallery', 'ভর্তি': 'Admission', 'এডমিন প্যানেল': 'Admin panel', 'আমার পাতা': 'My page',
-  'গোপনীয়তা নীতি': 'Privacy Policy', 'আপনার তথ্য কীভাবে রাখা হয়:': 'How your information is kept:',
+  'আপনি এখানে আছেন': 'You are here', 'গোপনীয়তা নীতি': 'Privacy Policy', 'আপনার তথ্য কীভাবে রাখা হয়:': 'How your information is kept:',
   'লগইন': 'Log in', 'মূল অংশে যান': 'Skip to main content',
   'ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।': 'Demo version: the information is sample data, and changes stay in this browser.',
   'ভর্তির আবেদন': 'Apply for Admission', 'প্রধান মেনু': 'Main menu', 'মেনু': 'Menu', 'প্রতিষ্ঠান': 'College', 'প্রতিষ্ঠানের ইতিহাস': 'Our History',

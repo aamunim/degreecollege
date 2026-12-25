@@ -4,7 +4,7 @@ import { useDesign } from '../lib/design';
 import { local, t, tr } from '../lib/i18n';
 import { plain, Rich } from '../lib/rich';
 import type { Album, Attachment, CollegeEvent, News, Notice, Routine, Teacher } from '../lib/types';
-import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, sizeText, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS } from '../lib/util';
+import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, sizeText, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS, keyOf, useItem } from '../lib/util';
 import { fileName, openFile, saveBlob } from '../lib/files';
 import { videoSource } from '../lib/video';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
@@ -18,10 +18,10 @@ export const Person = ({ t: p }: { t: Teacher }) => (
   </article>
 );
 export const NewsCard = ({ n }: { n: News }) => (
-  <Link className="news" to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<div>{n.category && <small className="kicker">{tr(n.category)}</small>}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p></div><small>{fmtDate(n.date)}</small></Link>
+  <Link className="news" to={`/news/${keyOf(n)}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<div>{n.category && <small className="kicker">{tr(n.category)}</small>}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p></div><small>{fmtDate(n.date)}</small></Link>
 );
 export const NoticeRow = ({ n }: { n: Notice }) => (
-  <li className={n.urgent ? 'hot' : undefined}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{n.urgent ? <b className="new urgent">{t('জরুরি')}</b> : isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
+  <li className={n.urgent ? 'hot' : undefined}><Link to={`/notices/${keyOf(n)}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{n.urgent ? <b className="new urgent">{t('জরুরি')}</b> : isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
 );
 const Chips = ({ list, now, pick }: { list: [key: string, label: string][]; now: string; pick: (k: string) => void }) =>
   <div className="filters">{list.map(([k, l]) => <button key={k} aria-pressed={k === now} onClick={() => pick(k)}>{l}</button>)}</div>;
@@ -71,7 +71,7 @@ function Share({ title }: { title: string }) {
 }
 /** One notice or news item; counts the visit once it is known to be public. */
 function useArticle<C extends 'notices' | 'news'>(col: C) {
-  const q = useDoc(col, useParams().id!);
+  const q = useItem(col, useParams().id!);
   const [extra, setExtra] = useState(0);
   const hidden = q.data && !isPublished(q.data as Notice);
   const id = q.data && !hidden ? q.data.id : '';
@@ -146,7 +146,7 @@ export function NoticeView() {
   if (!n) return state;
   const title = local(n, 'title');
   const files = (n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : []).filter((f) => f.ids?.length || (/^https?:/i.test(f.url) && URL.canParse(f.url)));
-  return <PageFrame title={title}>
+  return <PageFrame title={title} trail={[[t('নোটিশ'), '/notices']]}>
     <div className={n.poster ? 'reader' : ''}><article className="prose">
       <p className="muted">{fmtDate(n.date)} · {tr(n.category)} <Views n={views} /></p>
       {n.memo && <p className="muted">{t('স্মারক নং:')} {num(n.memo)}{Boolean(n.signed?.length) && <b className="approved-mark"><Icon name="award" size={18} /> {t('অধ্যক্ষ অনুমোদিত')}</b>}</p>}
@@ -170,7 +170,7 @@ export function NewsView() {
   const title = local(n, 'title');
   const more = others?.filter((x) => x.id !== n.id && isPublished(x)).sort((a, b) => Number(b.category === n.category) - Number(a.category === n.category)).slice(0, 3) ?? [];
   const ids = n.photoIds ?? [];
-  return <PageFrame title={title}>
+  return <PageFrame title={title} trail={[[t('সংবাদ'), '/news']]}>
     <article className="story">
       <p className="muted">{[n.category && tr(n.category), fmtDate(n.date), n.author].filter(Boolean).join(' · ')} <Views n={views} /></p>
       {n.image && <img className="lead" src={n.image} alt="" />}
@@ -195,9 +195,9 @@ function Paper({ rows, events }: { rows: News[]; events: CollegeEvent[] }) {
   const lead = rows.find((n) => n.featured) ?? rows[0];
   const small = (n: News) => <small>{[n.category && tr(n.category), fmtDate(n.date)].filter(Boolean).join(' · ')}</small>;
   return <div className="front-page"><div className={events.length ? 'top' : 'top whole'}>
-    <Link className="lead-story" to={`/news/${lead.id}`}>{lead.image && <img src={lead.image} alt="" />}<h2>{local(lead, 'title')}</h2><p>{plain(local(lead, 'body'))}</p>{small(lead)}</Link>
+    <Link className="lead-story" to={`/news/${keyOf(lead)}`}>{lead.image && <img src={lead.image} alt="" />}<h2>{local(lead, 'title')}</h2><p>{plain(local(lead, 'body'))}</p>{small(lead)}</Link>
     {events.length > 0 && <aside><h3>{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></aside>}</div>
-    {rows.length > 1 && <div className="columns">{rows.filter((n) => n !== lead).map((n) => <Link key={n.id} to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p>{small(n)}</Link>)}</div>}</div>;
+    {rows.length > 1 && <div className="columns">{rows.filter((n) => n !== lead).map((n) => <Link key={n.id} to={`/news/${keyOf(n)}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p>{small(n)}</Link>)}</div>}</div>;
 }
 export function NewsList() {
   const arch = useDesign() === 'arch';
@@ -251,7 +251,7 @@ export function PersonView() {
   if (!p) return <NotFound />;
   const facts: [string, ReactNode][] = [[t('শিক্ষাগত যোগ্যতা'), p.education && local({ ...p, education: p.education }, 'education')], [t('যোগদান'), p.joined && fmtDate(p.joined)],
     [t('ফোন'), p.phone && <a href={`tel:${p.phone}`}>{p.phone}</a>], [t('ইমেইল'), p.email && <a href={`mailto:${p.email}`}>{p.email}</a>]];
-  return <PageFrame title={local(p, 'name')}><div className="profile"><Avatar src={p.photo} name={local(p, 'name')} /><div>
+  return <PageFrame title={local(p, 'name')} trail={[[{ teacher: t('শিক্ষকমন্ডলী'), staff: t('আমাদের কর্মীরা'), retired: t('অবসরপ্রাপ্ত শিক্ষকমন্ডলী') }[p.kind], `/people/${p.kind}`]]}><div className="profile"><Avatar src={p.photo} name={local(p, 'name')} /><div>
     <p className="role">{[local(p, 'designation'), p.department && local(p, 'department')].filter(Boolean).join(', ')}</p>
     <dl>{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {p.bio && <Rich text={local({ ...p, bio: p.bio }, 'bio')} />}
@@ -346,7 +346,7 @@ export function AlbumView() {
   if (!other && !album.data) return <NotFound />;
   const a = album.data;
   const rows = q.data && (other ? q.data : [...q.data].sort((x, y) => (x.order ?? 0) - (y.order ?? 0)));
-  return <PageFrame title={a ? local(a, 'title') : t('অন্যান্য ছবি')}>
+  return <PageFrame title={a ? local(a, 'title') : t('অন্যান্য ছবি')} trail={[[t('ফটো গ্যালারী'), '/gallery']]}>
     <Each q={{ ...q, data: rows }} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(photos) => <>
       <div className="album-head"><p className="muted">{many(photos.length, 'টি ছবি')}{a && ` · ${fmtDate(a.date)}`}</p>{photos.length > 1 && <button className="btn" onClick={() => setOpen({ at: 0, play: true })}><Icon name="play" size={18} /> {t('স্লাইড শো')}</button>}
         {a?.link && /^https:/.test(a.link) && <a className="btn plain" href={a.link} target="_blank" rel="noreferrer">{t('Google Photos-এ পুরো অ্যালবাম')}</a>}</div>
@@ -363,7 +363,7 @@ export function Videos() {
     const a = albums.data?.find((x) => x.id === id);
     if (!albums.data && !albums.error) return <Loading />;
     if (!a) return <NotFound />;
-    return <PageFrame title={local(a, 'title')}><Each q={{ ...q, data: all?.filter((v) => v.albumId === id) }} empty={t('এখনো কোনো ভিডিও যোগ করা হয়নি।')}>{(rows) => <div className="vids">{rows.map((v) => <VideoCard key={v.id} video={v} />)}</div>}</Each>
+    return <PageFrame title={local(a, 'title')} trail={[[t('ভিডিও গ্যালারি'), '/videos']]}><Each q={{ ...q, data: all?.filter((v) => v.albumId === id) }} empty={t('এখনো কোনো ভিডিও যোগ করা হয়নি।')}>{(rows) => <div className="vids">{rows.map((v) => <VideoCard key={v.id} video={v} />)}</div>}</Each>
       <p className="after"><Link className="btn plain" to="/videos"><Icon name="back" size={18} />{' '}{t('সব ভিডিও')}</Link></p></PageFrame>;
   }
   const folders = (albums.data ?? []).map((a) => ({ a, rows: all?.filter((v) => v.albumId === a.id) ?? [] })).filter((x) => x.rows.length).sort((x, y) => byDate(x.a, y.a));
@@ -372,7 +372,7 @@ export function Videos() {
     <Each q={{ ...q, data: all }} empty={t('এখনো কোনো ভিডিও যোগ করা হয়নি।')}>{(rows) => <div className="vids">{rows.map((v) => <VideoCard key={v.id} video={v} />)}</div>}</Each></PageFrame>;
 }
 export function PageView() {
-  const { data, error } = useDoc('pages', useParams().id!);
+  const { data, error } = useItem('pages', useParams().id!);
   if (data === undefined && !error) return <Loading />;
   if (!data) return <NotFound />;
   return <PageFrame title={local(data, 'title')}><article className="prose"><Rich text={local(data, 'body')} /></article></PageFrame>;

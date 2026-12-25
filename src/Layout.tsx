@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { activeLang, local, setPrefs, SIZES, t, usePrefs } from './lib/i18n';
 import { useDesign, useTrial } from './lib/design';
+import { servedTitle } from './lib/seo';
 import { store } from './lib/store';
-import { num, fmtDate, byOrder, dialable, today, useList, useSession, useSettings, weekday, whatsappLink } from './lib/util';
+import { num, fmtDate, byOrder, dialable, today, useList, useSession, useSettings, weekday, whatsappLink, keyOf } from './lib/util';
 import { Arcade, Icon, Loading, Logo, type IconName } from './ui';
 
 type Item = { label: string; to: string };
@@ -27,7 +28,7 @@ export function Layout() {
     return () => { delete document.documentElement.dataset.design; };
   }, [design]);
   // Every other page names itself in PageFrame.
-  useEffect(() => { if (location.pathname === '/') document.title = local(s, 'name'); }, [location.pathname, s.name, s.nameEn]);
+  useEffect(() => { if (location.pathname === '/') document.title = servedTitle('/') ?? local(s, 'name'); }, [location.pathname, s.name, s.nameEn]);
   useEffect(() => {
     const away = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !nav.current?.contains(e.target as Node)) setOpen('');
@@ -37,7 +38,7 @@ export function Layout() {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away); };
   }, []);
 
-  const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: local(p, 'title'), to: `/page/${p.id}` }));
+  const group = (g: string) => pages.filter((p) => p.group === g).map((p) => ({ label: local(p, 'title'), to: `/page/${keyOf(p)}` }));
   const clubs = group('club');
   const entries: Entry[] = [
     { label: t('হোম'), to: '/' },
