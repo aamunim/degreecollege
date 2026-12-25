@@ -1,3 +1,4 @@
+import { fileName, saveBlob } from './files';
 import { drawPad, padFonts, padPdf } from './pad';
 import { onPaper } from './rich';
 import { defaultSettings } from './seed';
@@ -45,18 +46,10 @@ export async function letterOf(n: Notice): Promise<string[]> {
   return pages.map((p) => p!.image);
 }
 
-function saveBlob(blob: Blob, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-}
-const fileName = (n: Notice) => n.title.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 60).trim() || 'notice';
-export const savePdf = async (n: Notice, pages: string[]) => saveBlob(await padPdf(pages, n.title), `${fileName(n)}.pdf`);
+export const savePdf = async (n: Notice, pages: string[]) => saveBlob(await padPdf(pages, n.title), `${fileName(n.title)}.pdf`);
 export async function savePictures(n: Notice, pages: string[]) {
   for (const [i, p] of pages.entries()) {
-    saveBlob(await (await fetch(p)).blob(), `${fileName(n)}${pages.length > 1 ? `-${i + 1}` : ''}.jpg`);
+    saveBlob(await (await fetch(p)).blob(), `${fileName(n.title)}${pages.length > 1 ? `-${i + 1}` : ''}.jpg`);
     // Browsers drop downloads that start in the same instant.
     if (i < pages.length - 1) await new Promise((r) => setTimeout(r, 400));
   }

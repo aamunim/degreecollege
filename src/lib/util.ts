@@ -39,6 +39,7 @@ export const isPublished = (n: { date: string }) => n.date <= today();
 export const isCurrent = (n: { date: string; until?: string }) => phase(n.date, n.until) === 'live';
 export const slideOn = (s: { on?: boolean; from?: string; until?: string }) => s.on !== false && phase(s.from, s.until) === 'live';
 export const daysUntil = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / 864e5);
+export const sizeText = (bytes = 0) => (bytes < 1e6 ? `${num(Math.max(1, Math.round(bytes / 1024)))} KB` : `${num((bytes / 1048576).toFixed(1))} MB`);
 export const STATUS = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', rejected: 'বাতিল' };
 
 const cache = new Map<string, Promise<unknown>>();

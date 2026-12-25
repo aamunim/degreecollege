@@ -65,7 +65,7 @@ export function Feedback() {
 function Modal({ className, label, close, children }: { className: string; label: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
-  return <dialog ref={ref} className={className} aria-label={label} onCancel={(e) => { e.preventDefault(); close(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>{children}</dialog>;
+  return <dialog ref={ref} className={className} aria-label={label} onCancel={(e) => { if (e.target !== e.currentTarget) return; /* from a file chooser or a dialog inside this one */ e.preventDefault(); close(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>{children}</dialog>;
 }
 /** A panel that slides in from the side, over the list it belongs to. */
 export const Drawer = ({ title, wide, close, children }: { title: string; wide?: boolean; close: () => void; children: ReactNode }) => (
