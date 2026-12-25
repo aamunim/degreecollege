@@ -1,10 +1,14 @@
 export type Status = 'pending' | 'approved' | 'rejected';
 type Doc = { id: string };
+/** What search engines and share previews are told instead of the usual. Empty parts fall back to the item itself. */
+export type ItemSeo = { title?: string; text?: string; /** The word people are expected to search for. */ word?: string; hide?: boolean; canonical?: string };
+/** Can be opened at a readable address as well as by its id. */
+type Findable = { slug?: string; seo?: ItemSeo };
 
 /** Either a link, or a file kept with the site: then `ids` are its pieces in `photos` and `url` is empty. */
 export type Attachment = { name: string; url: string; ids?: string[]; kind?: 'pdf' | 'image'; size?: number };
 
-export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string;
+export type Notice = Doc & Findable & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string;
   /** Last day it is current; afterwards it moves to the archive. A future `date` keeps it off the site until then. */
   until?: string; urgent?: boolean; poster?: string; photoId?: string; files?: Attachment[];
   /** Offered on the college letterhead unless switched off. */
@@ -19,14 +23,14 @@ export type Teacher = Doc & { name: string; nameEn?: string; designation: string
   education?: string; educationEn?: string; joined?: string; bio?: string; bioEn?: string };
 export type Contact = Doc & { phone: string; email: string };
 export type Course = Doc & { name: string; nameEn?: string; description: string; descriptionEn?: string; seats: number; order: number };
-export type News = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; image: string; date: string;
+export type News = Doc & Findable & { title: string; titleEn?: string; body: string; bodyEn?: string; image: string; date: string;
   category?: string; author?: string; featured?: boolean; views?: number; video?: string;
   /** More pictures, kept in `photos` so lists stay light. */
   photoIds?: string[] };
 export type CollegeEvent = Doc & { title: string; titleEn?: string; date: string; place: string; placeEn?: string };
 /** A notice or news item that is not public yet, with the collection it belongs to. */
 export type Draft = Doc & { col: 'notices' | 'news'; [field: string]: unknown };
-export type Page = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; group: 'about' | 'club'; order: number };
+export type Page = Doc & Findable & { title: string; titleEn?: string; body: string; bodyEn?: string; group: 'about' | 'club'; order: number };
 export type FileLink = Doc & { title: string; titleEn?: string; kind: 'syllabus' | 'exam' | 'result' | 'form'; url: string; date: string };
 /** Only photos from before albums existed have a `date`; sorting by it finds exactly those. */
 export type Photo = Doc & { title: string; titleEn?: string; image: string; photoId: string; date?: string; albumId?: string; order?: number };
@@ -73,6 +77,13 @@ export type Settings = Doc & {
   /** Lets admins pick from Google Photos. Public by design, not a secret. */
   googleClientId?: string;
 };
+
+/** Kept beside the college's details, as `settings/seo`. Read by the functions in api/. */
+export type SeoLook = { sep?: string; short?: string; bare?: boolean; homeTitle?: string; homeText?: string; sections?: Record<string, { title: string; text: string }>;
+  /** Kinds of pages search engines are asked to leave out. */
+  hide?: string[]; closed?: boolean; noAi?: boolean; google?: string; bing?: string;
+  /** Picture for shared links without one of their own; `shareAt` changes with it so old copies are not reused. */
+  image?: string; shareAt?: number };
 
 /** Parts of the panel an assistant admin can be given. Enforced by firestore.rules. */
 export type Area = 'website' | 'admissions' | 'students';

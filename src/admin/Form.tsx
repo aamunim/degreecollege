@@ -5,6 +5,7 @@ import { GoogleButton } from './google';
 import { I } from './kit';
 import { Attachments, ManyPhotos, type Attaching, type Extra } from './Media';
 import { RichEditor } from './RichEditor';
+import { SeoPanel, seoProblem, type SeoValue } from './SeoPanel';
 import { englishFields, type Field } from './schema';
 
 export type Row = Record<string, unknown> & { id: string };
@@ -72,17 +73,22 @@ type FormProps = {
   /** A file made from the form itself, listed first among the attachments. `ticked` says whether a checkbox is on. */
   made?: (read: () => Record<string, unknown>, ticked: (key: string) => boolean) => ReactNode;
   cancel?: () => void; onDirty?: () => void;
+  /** The collection, for the address shown in the search preview. */
+  where?: string;
+  /** Start with the SEO part open. */
+  openSeo?: boolean;
 };
 const FAILURES: [string, string][] = [
   ['email-already-in-use', 'এই রোল বা ইমেইলে আগেই একটি একাউন্ট আছে।'], ['already-admin', 'এই ইমেইল আগে থেকেই এডমিন তালিকায় আছে।'], ['weak-password', 'আরও শক্ত পাসওয়ার্ড দিন।'],
   ['invalid-credential', 'বর্তমান পাসওয়ার্ড মেলেনি।'], ['invalid-email', 'ইমেইলটি ঠিক নেই।'], ['too-many-requests', 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার করুন।'], ['network', 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।'],
+  ['slug-taken', 'এই ঠিকানাটি (slug) আরেকটি লেখায় ব্যবহার হয়েছে। অন্য কিছু দিন।'],
   ['notice-reworded', 'এর মধ্যে কেউ নোটিশটি বদলেছেন। নতুন লেখাটি দেখে আবার অনুমোদন দিন।'],
   ['permission', 'অনুমতি নেই। প্রধান এডমিনকে জানান, অথবা Firebase-এ নতুন Rules বসানো আছে কি না দেখুন।']];
 export const explain = (err: unknown) => {
   const code = `${(err as { code?: string }).code ?? ''} ${err}`;
   return FAILURES.find(([k]) => code.includes(k))?.[1] ?? 'সংরক্ষণ হয়নি। আবার চেষ্টা করুন।';
 };
-export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty, draft, preview, made }: FormProps) {
+export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty, draft, preview, made, where = '', openSeo }: FormProps) {
   const start = row ?? initial;
   const english = englishFields(own);
   const fields = [...own, ...english];
@@ -92,8 +98,11 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
   // A notice saved before several files were possible has a single link.
   const [files, setFiles] = useState<Record<string, Attaching[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'attachments').map((f) => [f.key, (start?.[f.key] as Attaching[]) ?? (start?.url ? [{ name: '', url: String(start.url) }] : [])])));
   const form = useRef<HTMLFormElement>(null);
+  const searchable = own.some((f) => f.type === 'seo');
+  const [seo, setSeo] = useState<SeoValue>(() => ({ ...(start?.seo as object), slug: String(start?.slug ?? '') }));
   const [live, setLive] = useState<Record<string, unknown>>(start ?? {});
-  const changed = () => { onDirty?.(); if ((preview || made) && form.current) setLive(Object.fromEntries(new FormData(form.current))); };
+  // A moment later: the text editor hands its words to the form only after this event.
+  const changed = () => { onDirty?.(); if (preview || made || searchable) setTimeout(() => { if (form.current) setLive(Object.fromEntries(new FormData(form.current))); }); };
   const read = () => ({ ...start, ...Object.fromEntries(new FormData(form.current!)) });
   const ticked = (key: string) => { const box = form.current?.elements.namedItem(key); return box instanceof HTMLInputElement ? box.checked : Boolean(start?.[key] ?? own.find((f) => f.key === key)?.def); };
   const [message, setMessage] = useState('');
@@ -106,6 +115,12 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
     for (const f of fields) {
       const raw = String(fd.get(f.key) ?? '').trim();
       if (f.type === 'check') data[f.key] = fd.has(f.key);
+      else if (f.type === 'seo') {
+        const problem = seoProblem(seo);
+        if (problem) return setMessage(problem);
+        const { slug, ...rest } = seo;
+        data.slug = slug.trim(); data.seo = { title: rest.title?.trim() ?? '', text: rest.text?.trim() ?? '', word: rest.word?.trim() ?? '', hide: Boolean(rest.hide), canonical: rest.canonical?.trim() ?? '' };
+      }
       else if (f.type === 'image') data[f.key] = photos[f.key];
       else if (f.type === 'photos') data[f.key] = extras[f.key];
       else if (f.type === 'attachments') {
@@ -152,10 +167,12 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
     <form className="form" ref={form} onSubmit={submit} onInput={changed}>
       {preview?.({ ...live, ...photos, ...Object.fromEntries(Object.entries(fulls).filter(([, v]) => v)) })}
       <div className="fields">
-        {own.map(input)}
+        {own.filter((f) => f.type !== 'seo').map(input)}
         {passwordHint && <label className="wide"><span>প্রাথমিক পাসওয়ার্ড</span><input name="password" required minLength={8} autoComplete="new-password" /><small>কমপক্ষে ৮ অক্ষর। {passwordHint}</small></label>}
       </div>
       {english.length > 0 && <details className="english"><summary>ইংরেজি অনুবাদ (ঐচ্ছিক)</summary><p className="muted">ফাঁকা রাখলে ইংরেজি সংস্করণেও বাংলা লেখাটাই দেখাবে।</p><div className="fields">{english.map(input)}</div></details>}
+      {searchable && <SeoPanel where={where} id={row?.id} open={openSeo} value={seo} change={(v) => { setSeo((x) => ({ ...x, ...v })); onDirty?.(); }}
+        item={{ title: String(live.title ?? ''), body: String(live.body ?? ''), image: photos.poster || photos.image || '' }} />}
       {message && <p className="error" role="alert">{message}</p>}
       <div className="actions"><button className="btn" disabled={busy}>{busy ? 'সংরক্ষণ হচ্ছে…' : draft ? 'প্রকাশ করুন' : 'সংরক্ষণ করুন'}</button>{draft && <button className="btn plain" value="draft" disabled={busy}>খসড়া রাখুন</button>}{cancel && <button type="button" className="btn plain" onClick={cancel}>বাতিল</button>}</div>
     </form>

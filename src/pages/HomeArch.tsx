@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { local, t, tr } from '../lib/i18n';
 import type { Album, Course, Notice, Photo, Video } from '../lib/types';
-import { num, byDate, byOrder, isCurrent, isPublished, useList, useSettings } from '../lib/util';
+import { num, byDate, byOrder, isCurrent, isPublished, useList, useSettings, keyOf } from '../lib/util';
 import { Avatar, DateBadge, Each, Icon, Views } from '../ui';
 import { Cover, VideoPlayer } from '../viewer';
 import { Apply, Directory, Hero, SERVICES, Ticker, Title } from './Home';
@@ -16,7 +16,7 @@ function Board({ rows }: { rows: Notice[] }) {
   return <>
     {names.length > 1 && <div className="tabs-line">{['', ...names].map((c) => <button key={c} aria-pressed={c === pick} onClick={() => setPick(c)}>{c ? tr(c) : t('সকল')}</button>)}</div>}
     <div className="board" key={pick}>
-      <Link className="lead-notice" to={`/notices/${first.id}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
+      <Link className="lead-notice" to={`/notices/${keyOf(first)}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
       <ul className="notices">{rest.slice(0, 5).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
     </div>
   </>;

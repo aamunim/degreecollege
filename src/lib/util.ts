@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { activeLang, tr } from './i18n';
 import { defaultSettings } from './seed';
 import { store, type Filter } from './store';
-import type { Col, Collections, Session } from './types';
+import type { Col, Collections, Session, SeoLook } from './types';
 
 const BN = '০১২৩৪৫৬৭৮৯';
 export const bnNum = (v: string | number) => String(v).replace(/\d/g, (d) => BN[+d]);
@@ -87,6 +87,15 @@ export const useCount = (col: Col, filter?: Filter | null) => useCached(filter =
 /** An empty id loads nothing. */
 export const useDoc = <C extends Col>(col: C, id: string) =>
   useCached<Collections[C] | null>(id && `${col}//${id}`, () => store.get(col, id));
+/** The end of an item's address: the readable one when it has it. */
+export const keyOf = (r: { id: string; slug?: string }) => r.slug || r.id;
+/** An item by either of its addresses. Ids made by the database have capitals, readable addresses never do. */
+export const useItem = <C extends 'notices' | 'news' | 'pages'>(col: C, key: string) =>
+  useCached<Collections[C] | null>(key && `${col}//at/${key}`, async () => {
+    const [own, named] = await Promise.all([store.get(col, key), /[A-Z]/.test(key) ? [] : store.list(col, { where: ['slug', key], limit: 1 })]);
+    return own ?? named[0] ?? null;
+  });
+export const useSeo = () => { const q = useDoc('settings', 'seo'); return { ...q, look: (q.data ?? {}) as unknown as SeoLook }; };
 export const useSettings = () => ({ ...defaultSettings, ...useDoc('settings', 'site').data });
 
 export function useSession() {

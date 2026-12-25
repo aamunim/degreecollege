@@ -27,7 +27,7 @@ function show(f: Field, value: unknown, names: Names): string {
   if (f.type === 'subjects') return ((value as { name: string; marks: number; grade: string }[]) ?? []).map((s) => `${s.name} ${s.marks} (${s.grade})`).join('; ');
   return f.options?.[String(value)] ?? (f.type === 'number' ? num(Number(value)) : String(value || '-'));
 }
-type Editing = { row?: Row; initial?: Record<string, unknown> };
+type Editing = { row?: Row; initial?: Record<string, unknown>; seo?: boolean };
 
 /** The parts of a row that only this panel knows. */
 const isDraft = (r?: Row) => Boolean(r?._draft);
@@ -74,6 +74,14 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   // Hidden phone numbers live apart from the public row; the panel shows them together.
   const ready = q.data && (!schema.drafts || drafts.data) && (!staff || contacts.data);
   const all = ready ? [...(drafts.data ?? []).map((d) => ({ ...d, _draft: true }) as Row), ...(q.data as Row[]).map((r) => { const c = staff && contacts.data!.find((x) => x.id === r.id); return c ? { ...r, phone: c.phone, email: c.email } : r; })] : undefined;
+  // The SEO page sends an admin straight to the item to be improved.
+  const wantedId = (location.state as { edit?: string } | null)?.edit;
+  useEffect(() => {
+    if (!wantedId || !all) return;
+    const row = all.find((r) => r.id === wantedId);
+    if (row) setEditing({ row, seo: true });
+    go(location.pathname, { replace: true, state: null });
+  }, [wantedId, Boolean(all)]);
   const failed = q.error || drafts.error || contacts.error;
   const reload = () => { q.reload(); if (drafts.error) drafts.reload(); if (contacts.error) contacts.reload(); };
   const phaseOf = (r: Row): [string, string] | undefined => isDraft(r) ? ['খসড়া', 'y'] : schema.phase?.(r);
@@ -107,6 +115,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   };
   const save = async (data: Record<string, unknown>, password: string, fulls: Record<string, string>, draft: boolean) => {
     const row = editing?.row;
+    if (data.slug && all?.some((r) => r.id !== row?.id && (r.slug === data.slug || r.id === data.slug))) throw new Error('slug-taken');
     let count = 1;
     if (schema.col === 'students' && !row) await store.addStudent(data as never, password);
     else if (String(data.studentUid).startsWith('course:')) {
@@ -240,7 +249,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
     refresh(schema.col);
   };
   const csv = () => {
-    const fields = schema.fields.filter((f) => f.type !== 'image');
+    const fields = schema.fields.filter((f) => f.type !== 'image' && f.type !== 'seo');
     downloadCsv(`${schema.title}-${today()}`, fields.map((f) => f.label), rows!.map((r) => fields.map((f) => en(show(f, r[f.key], names)))));
   };
   const pick = (ids: string[], on: boolean) => setPicked((p) => { const next = new Set(p); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
@@ -250,7 +259,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
     {staff && r.kind === 'teacher' && <button className="icon-btn" aria-label="অবসরপ্রাপ্ত করুন" title="অবসরপ্রাপ্ত করুন" onClick={() => retire(r)}><I n="clock" size={18} /></button>}
     {notices && !isDraft(r) && <button className="icon-btn" aria-label="কলেজের প্যাড" title="কলেজের প্যাড" onClick={() => setOnPad(r.id)}><I n="print" size={18} /></button>}
     {schema.view && (!schema.drafts || phaseOf(r)![0] === 'প্রকাশিত' || phaseOf(r)![0] === 'আর্কাইভ') && <Link className="icon-btn" aria-label="ওয়েবসাইটে দেখুন" title="ওয়েবসাইটে দেখুন" to={schema.view(r)}><I n="site" size={18} /></Link>}
-    {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, featured: false, ...(Array.isArray(r.files) && { files: (r.files as Attaching[]).filter((a) => !a.kind) }) } })}><I n="copy" size={18} /></button>}
+    {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, slug: '', seo: { ...(r.seo as object), canonical: '' }, featured: false, ...(Array.isArray(r.files) && { files: (r.files as Attaching[]).filter((a) => !a.kind) }) } })}><I n="copy" size={18} /></button>}
     <button className="icon-btn" aria-label="সম্পাদনা" title="সম্পাদনা" onClick={() => setEditing({ row: r })}><I n="edit" size={18} /></button>
     <button className="icon-btn danger" aria-label="মুছুন" title="মুছুন" onClick={() => remove([r])}><I n="trash" size={18} /></button>
   </div>;
@@ -298,7 +307,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       {pager}
 
       {editing && <Drawer title={editing.row ? `${schema.one} সম্পাদনা` : `নতুন ${schema.one}`} close={close}>
-        <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} made={notices ? (read, ticked) => ticked('pad') && <PadFile read={read} /> : undefined} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
+        <Form fields={schema.fields} where={schema.view && String(schema.view({ id: '' }))} openSeo={editing.seo} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} made={notices ? (read, ticked) => ticked('pad') && <PadFile read={read} /> : undefined} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
       {viewing && <StudentFile student={viewing as unknown as Student} close={() => setViewing(null)} />}
       {onPad && all?.some((r) => r.id === onPad) && <PadDrawer notice={(q.data as Notice[]).find((r) => r.id === onPad)!} close={() => setOnPad('')} />}
       {sheet && <AttendanceSheet close={() => setSheet(false)} />}

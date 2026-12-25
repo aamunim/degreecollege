@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { servedTitle } from './lib/seo';
 import { local, t, tr } from './lib/i18n';
 import { num, dateParts, STATUS, useSettings } from './lib/util';
 import type { Status } from './lib/types';
@@ -31,10 +33,14 @@ export function Each<T>({ q, empty, children }: { q: { data?: T[]; error?: boole
   if (!q.data) return <Loading />;
   return q.data.length ? <>{children(q.data)}</> : <p className="state">{empty}</p>;
 }
-export function PageFrame({ title, children }: { title: string; children: ReactNode }) {
+/** `trail` is the way back up: the pages this one belongs to. */
+export function PageFrame({ title, trail = [], children }: { title: string; trail?: [label: string, to: string][]; children: ReactNode }) {
   const college = local(useSettings(), 'name');
-  useEffect(() => { document.title = `${title} | ${college}`; }, [title, college]);
-  return <><div className="page-title"><div className="wrap"><h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>;
+  const { pathname } = useLocation();
+  useEffect(() => { document.title = servedTitle(pathname) ?? `${title} | ${college}`; }, [title, college, pathname]);
+  return <><div className="page-title"><div className="wrap">
+    {trail.length > 0 && <nav className="crumbs" aria-label={t('আপনি এখানে আছেন')}><Link to="/">{t('হোম')}</Link>{trail.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}</nav>}
+    <h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>;
 }
 export const DateBadge = ({ iso }: { iso: string }) => {
   const d = dateParts(iso);

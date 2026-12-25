@@ -5,20 +5,31 @@ import { after, before, test } from 'node:test';
 
 const JPG = `data:image/jpeg;base64,${Buffer.from('picture').toString('base64')}`;
 const DATA = {
-  settings: {},
+  settings: { site: { name: 'আমাদের কলেজ', phone: '01XXXXXXXXX', address: 'আসল রোড' }, seo: { sep: '-', homeTitle: 'হোম শিরোনাম', homeText: 'হোম বিবরণ', google: 'abcdefghij123', hide: ['videos'], sections: { notices: { title: 'নোটিশ বোর্ড', text: 'সব নোটিশ' } }, noAi: true, shareAt: 7, image: JPG } },
   notices: {
     a: { title: 'ভর্তি "চলছে" <script>x</script>', body: '**শেষ** তারিখ\n- [ফরম](https://example.com/f)', date: '2020-01-01', poster: JPG },
     later: { title: 'গোপন', body: 'আগে জানা যাবে না', date: '2999-01-01', poster: JPG },
+    named: { title: 'সাধারণ শিরোনাম', body: 'কথা', date: '2020-01-01', slug: 'my-notice', seo: { title: 'SEO </script> শিরোনাম', text: 'SEO বিবরণ' } },
+    secret: { title: 'লুকানো', body: 'কথা', date: '2020-01-01', seo: { hide: true } },
     drawn: { title: 'আঁকা', body: '', date: '2020-01-01', poster: 'data:image/svg+xml,<svg/>' },
   },
-  pages: { history: { title: 'ইতিহাস', body: 'কথা $& কথা' } }, albums: { empty: { title: 'খালি', date: '2020-01-01', count: '0' } },
+  pages: { history: { title: 'ইতিহাস', body: 'কথা $& কথা' } }, albums: { empty: { title: 'খালি', date: '2020-01-01', count: 0 } },
 };
-const doc = (col, id) => ({ name: `x/${col}/${id}`, fields: Object.fromEntries(Object.entries(DATA[col][id]).map(([k, v]) => [k, k === 'count' ? { integerValue: v } : { stringValue: v }])) });
+const wrap = (v) => (typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(wrap) } } : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v });
+const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, wrap(v)]));
+const doc = (col, id) => ({ name: `x/${col}/${id}`, fields: fields(DATA[col][id]) });
 let down = false, server, site, page, picture, sitemap;
 before(async () => {
-  server = createServer((q, r) => {
+  server = createServer(async (q, r) => {
     const { pathname } = new URL(q.url, 'http://x');
-    if (pathname === '/index.html') return r.end('<head><!-- about --><title>old</title><!-- /about --></head><div id="root"></div>');
+    if (pathname === '/app.html') return r.end('<head><!-- about --><title>old</title><!-- /about --></head><div id="root"></div>');
+    if (pathname.endsWith(':runQuery')) {
+      let body = ''; for await (const c of q) body += c;
+      if (down) { r.statusCode = 500; return r.end(); }
+      const { from, where } = JSON.parse(body).structuredQuery, want = where.fieldFilter.value.stringValue;
+      const hit = Object.keys(DATA[from[0].collectionId] ?? {}).find((x) => DATA[from[0].collectionId][x].slug === want);
+      return r.end(JSON.stringify([hit ? { document: doc(from[0].collectionId, hit) } : { readTime: 'x' }]));
+    }
     const [col, id] = pathname.split('/documents/')[1].split('/');
     if (down) { r.statusCode = 500; return r.end(); }
     if (id && !DATA[col]?.[id]) { r.statusCode = 404; return r.end(); }
@@ -43,7 +54,7 @@ test('a notice introduces itself, whichever address the host passes on', async (
   }
 });
 test('drawings fall back to the college picture, and $ stays as written', async () => {
-  assert.match((await open(page, '/notices/drawn')).text, /\/share\.png/);
+  assert.match((await open(page, '/notices/drawn')).text, /og:image" content="[^"]*\/picture\/site\/7"/);
   assert.match((await open(page, '/page/history')).text, /কথা \$&amp; কথা/);
 });
 test('nothing tells about a notice before its date', async () => {
@@ -64,6 +75,29 @@ test('sitemap leaves out empty pages', async () => {
   const { text } = await open(sitemap, '/sitemap.xml');
   assert.ok(text.includes('/notices/a<') && text.includes('/privacy<') && !text.includes('/videos<') && !text.includes('/gallery/empty'));
   assert.match((await open(sitemap, '/robots.txt')).text, /Sitemap: http/);
+});
+test('the home page and lists say what the college chose', async () => {
+  const { text } = await open(page, '/');
+  assert.ok(text.includes('<title>হোম শিরোনাম</title>') && text.includes('content="হোম বিবরণ"') && text.includes('google-site-verification" content="abcdefghij123"'));
+  assert.ok(text.includes('CollegeOrUniversity') && text.includes('আসল রোড') && !text.includes('01XXX'), 'real details only');
+  assert.match((await open(page, '/notices')).text, /<title>নোটিশ বোর্ড - আমাদের কলেজ</);
+  assert.equal((await open(picture, '/picture/site/7')).text, 'picture');
+});
+test('an item can be opened at its readable address, with its own wording', async () => {
+  const { status, text } = await open(page, '/notices/my-notice');
+  assert.equal(status, 200);
+  assert.ok(text.includes('<title>SEO &lt;/script&gt; শিরোনাম - আমাদের কলেজ</title>') && text.includes('page-path" content="/notices/my-notice"'));
+  assert.ok((await open(page, '/notices/named')).text.includes(`canonical" href="${site}/notices/my-notice"`));
+  const data = JSON.parse(/ld\+json">(.*?)<\/script>/.exec(text)[1])['@graph'];
+  assert.equal(data[0].headline, 'SEO </script> শিরোনাম');
+  assert.deepEqual(data[1].itemListElement.map((x) => x.name), ['হোম', 'নোটিশ', 'সাধারণ শিরোনাম']);
+});
+test('what is kept from search engines stays out of the sitemap too', async () => {
+  assert.match((await open(page, '/notices/secret')).text, /robots" content="noindex"/);
+  assert.match((await open(page, '/videos')).text, /robots" content="noindex"/);
+  const { text } = await open(sitemap, '/sitemap.xml');
+  assert.ok(text.includes('/notices/my-notice<') && !text.includes('/notices/named<') && !text.includes('secret') && !text.includes('/videos'));
+  assert.match((await open(sitemap, '/robots.txt')).text, /User-agent: GPTBot\n[\s\S]*Disallow: \/\n\nUser-agent: \*/);
 });
 test('without the database the page still opens and nothing is remembered', async () => {
   down = true;

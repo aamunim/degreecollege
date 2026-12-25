@@ -1,10 +1,12 @@
 {
+  "buildCommand": "npm run build && mv dist/index.html dist/app.html",
   "rewrites": [
+    { "source": "/", "destination": "/api/page?col=home" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/robots.txt", "destination": "/api/sitemap?robots=1" },
     { "source": "/picture/:col/:id", "destination": "/api/picture?col=:col&id=:id" },
     { "source": "/:col(notices|news|teacher|gallery|videos|page|people|files)/:id", "destination": "/api/page?col=:col&id=:id" },
     { "source": "/:col(notices|news|courses|routine|gallery|videos|principal|contact|admission|privacy)", "destination": "/api/page?col=:col" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/app.html" }
   ]
 }

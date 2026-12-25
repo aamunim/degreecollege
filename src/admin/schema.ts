@@ -7,7 +7,7 @@ import { DAYS, FILE_KINDS } from '../pages/Public';
 type Options = Record<string, string>;
 export type Field = {
   key: string; label: string; optional?: boolean; hint?: string;
-  type?: 'text' | 'textarea' | 'date' | 'month' | 'time' | 'number' | 'email' | 'check' | 'image' | 'url' | 'course' | 'category' | 'student' | 'subjects' | 'rich' | 'photos' | 'attachments' | 'ref';
+  type?: 'text' | 'textarea' | 'date' | 'month' | 'time' | 'number' | 'email' | 'check' | 'image' | 'url' | 'course' | 'category' | 'student' | 'subjects' | 'rich' | 'photos' | 'attachments' | 'ref' | 'seo';
   options?: Options; list?: boolean; fixed?: boolean;
   /** Has an optional English version, stored next to it as `<key>En`. */
   bi?: boolean;
@@ -92,19 +92,19 @@ export const schemas: Schema[] = [
     { key: 'from', label: 'কবে থেকে দেখাবে', type: 'date', optional: true, list: true }, { key: 'until', label: 'কবে পর্যন্ত', type: 'date', optional: true, list: true },
     { key: 'focus', label: 'ছবির কোন অংশ থাকবে', options: { top: 'উপরের অংশ', center: 'মাঝের অংশ', bottom: 'নিচের অংশ' }, def: 'center' }, { key: 'on', label: 'স্লাইড চালু', type: 'check', def: true, toggle: true, list: true }, order,
     { key: 'mobile', label: 'মোবাইলের জন্য আলাদা ছবি', type: 'image', size: [240, 14_000], full: true, idKey: 'mobileId', optional: true, hint: 'লম্বালম্বি ছবি। না দিলে উপরের ছবিটাই মোবাইলে দেখাবে।' }] },
-  { col: 'notices', area: 'website', icon: 'bell', facet: 'category', view: (r) => `/notices/${r.id}`, title: 'নোটিশ', one: 'নোটিশ', sort: 'date', desc: true, drafts: true, phase: dated, fields: [
+  { col: 'notices', area: 'website', icon: 'bell', facet: 'category', view: (r) => `/notices/${r.slug || r.id}`, title: 'নোটিশ', one: 'নোটিশ', sort: 'date', desc: true, drafts: true, phase: dated, fields: [
     { key: 'title', label: 'শিরোনাম', list: true, bi: true }, { key: 'category', label: 'বিভাগ', type: 'category', list: true },
     { key: 'date', label: 'প্রকাশের তারিখ', type: 'date', list: true, hint: 'সামনের তারিখ দিলে সেদিন নিজে থেকে প্রকাশ হবে' }, { key: 'until', label: 'মেয়াদ শেষ', type: 'date', optional: true, hint: 'এরপর নোটিশটি আর্কাইভে চলে যাবে' },
     { key: 'pinned', label: 'হোমে সবার উপরে', type: 'check', toggle: true, list: true }, { key: 'urgent', label: 'জরুরি নোটিশ', type: 'check', toggle: true, list: true }, { key: 'body', label: 'বিস্তারিত', type: 'rich', bi: true },
     { key: 'pad', label: 'এই লেখা থেকে PDF তৈরি করে সংযুক্ত করুন', type: 'check', def: true, wide: true, hint: 'কলেজের প্যাডে PDF হয়ে নিচের ফাইলের তালিকায় বসবে। লেখা বদলালে PDF-ও বদলাবে।' },
     { key: 'files', label: 'সংযুক্ত ফাইল', type: 'attachments', optional: true, hint: `PDF ৩ MB পর্যন্ত সরাসরি তোলা যায়, ছবি নিজে থেকে ছোট হয়। বড় ফাইল গুগল ড্রাইভে রেখে "Anyone with the link" করে লিংক দিন।` },
-    { key: 'poster', label: 'পোস্টার বা ছবি', type: 'image', size: [440, 35_000], full: true, optional: true }] },
-  { col: 'news', area: 'website', icon: 'news', view: (r) => `/news/${r.id}`, title: 'সংবাদ', one: 'সংবাদ', sort: 'date', desc: true, facet: 'category', drafts: true, phase: dated, fields: [
+    { key: 'poster', label: 'পোস্টার বা ছবি', type: 'image', size: [440, 35_000], full: true, optional: true }, { key: 'seo', label: 'SEO', type: 'seo', optional: true }] },
+  { col: 'news', area: 'website', icon: 'news', view: (r) => `/news/${r.slug || r.id}`, title: 'সংবাদ', one: 'সংবাদ', sort: 'date', desc: true, facet: 'category', drafts: true, phase: dated, fields: [
     { key: 'image', label: 'প্রধান ছবি', type: 'image', size: [800, 100_000], optional: true, hint: cover }, { key: 'title', label: 'শিরোনাম', list: true, bi: true, wide: true },
     { key: 'category', label: 'বিভাগ', optional: true, list: true, suggest: ['একাডেমিক', 'ক্রীড়া', 'সংস্কৃতি', 'অর্জন'] }, { key: 'author', label: 'লেখক', optional: true },
     { key: 'date', label: 'প্রকাশের তারিখ', type: 'date', list: true, hint: 'সামনের তারিখ দিলে সেদিন নিজে থেকে প্রকাশ হবে' }, { key: 'featured', label: 'প্রধান সংবাদ', type: 'check', toggle: true, only: true, list: true },
     { key: 'body', label: 'বিস্তারিত', type: 'rich', bi: true }, { key: 'photoIds', label: 'আরও ছবি', type: 'photos', optional: true },
-    { key: 'video', label: 'ভিডিওর লিংক', type: 'url', optional: true, hint: 'YouTube বা Facebook', check: (v) => (!v || videoSource(v) ? '' : 'ভিডিওর জন্য YouTube বা Facebook-এর লিংক দিন।') }] },
+    { key: 'video', label: 'ভিডিওর লিংক', type: 'url', optional: true, hint: 'YouTube বা Facebook', check: (v) => (!v || videoSource(v) ? '' : 'ভিডিওর জন্য YouTube বা Facebook-এর লিংক দিন।') }, { key: 'seo', label: 'SEO', type: 'seo', optional: true }] },
   { col: 'events', area: 'website', icon: 'calendar', view: () => '/news', title: 'অনুষ্ঠান', one: 'অনুষ্ঠান', sort: 'date', desc: true, phase: (r) => (phase(undefined, String(r.date)) === 'ended' ? ['হয়ে গেছে', 'n'] : ['আসন্ন', 'g']), fields: [
     { key: 'title', label: 'অনুষ্ঠানের নাম', list: true, bi: true }, { key: 'date', label: 'তারিখ', type: 'date', list: true }, { key: 'place', label: 'স্থান', optional: true, list: true, bi: true }] },
   { col: 'videos', area: 'website', icon: 'video', facet: 'albumId', cards: 'image', view: () => '/videos', title: 'ভিডিও গ্যালারি', one: 'ভিডিও', sort: 'date', desc: true, fields: [
@@ -121,8 +121,8 @@ export const schemas: Schema[] = [
     { key: 'bio', label: 'পরিচিতি', type: 'rich', optional: true, bi: true }, { key: 'photo', label: 'ছবি', type: 'image', size: [420, 45_000], optional: true }] },
   { col: 'courses', area: 'website', icon: 'book', view: () => '/courses', title: 'কোর্স', one: 'কোর্স', sort: 'order', fields: [
     { key: 'name', label: 'নাম', bi: true, list: true }, { key: 'seats', label: 'আসন সংখ্যা', type: 'number', hint: '০ দিলে দেখাবে না', list: true }, order, { key: 'description', label: 'বিবরণ', type: 'textarea', bi: true }] },
-  { col: 'pages', area: 'website', icon: 'page', facet: 'group', view: (r) => `/page/${r.id}`, title: 'পাতা', one: 'পাতা', sort: 'group', fields: [
-    { key: 'title', label: 'শিরোনাম', list: true, bi: true }, { key: 'group', label: 'মেনু', options: { about: 'প্রতিষ্ঠান সম্পর্কে', club: 'ক্লাব ও সংগঠন' }, list: true }, order, { key: 'body', label: 'লেখা', type: 'rich', bi: true }] },
+  { col: 'pages', area: 'website', icon: 'page', facet: 'group', view: (r) => `/page/${r.slug || r.id}`, title: 'পাতা', one: 'পাতা', sort: 'group', fields: [
+    { key: 'title', label: 'শিরোনাম', list: true, bi: true }, { key: 'group', label: 'মেনু', options: { about: 'প্রতিষ্ঠান সম্পর্কে', club: 'ক্লাব ও সংগঠন' }, list: true }, order, { key: 'body', label: 'লেখা', type: 'rich', bi: true }, { key: 'seo', label: 'SEO', type: 'seo', optional: true }] },
   { col: 'routines', area: 'website', icon: 'clock', facet: 'program', view: () => '/routine', title: 'ক্লাস রুটিন', one: 'ক্লাস', sort: 'program', fields: [
     { key: 'program', label: 'কোর্স', type: 'course', list: true }, { key: 'day', label: 'দিন', options: same(DAYS), list: true }, { key: 'time', label: 'সময়', type: 'time', list: true },
     { key: 'subject', label: 'বিষয়', list: true }, { key: 'teacher', label: 'শিক্ষক', optional: true, suggest: 'teachers', hint: 'তালিকা থেকে নিলে শিক্ষকের প্রোফাইলেও ক্লাসটি দেখাবে' }, { key: 'room', label: 'কক্ষ', optional: true }] },
