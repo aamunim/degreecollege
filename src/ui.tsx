@@ -4,6 +4,7 @@ import { num, dateParts, STATUS, useSettings } from './lib/util';
 import type { Status } from './lib/types';
 
 const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', more: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
   moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 100-6 3 3 0 000 6z',
   menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6L6 18', arrow: 'M5 12h14M13 6l6 6-6 6',

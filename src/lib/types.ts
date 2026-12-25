@@ -41,6 +41,7 @@ export type Admission = Doc & {
   photo: string; status: Status; createdAt: string;
 };
 export type AdmissionStatus = Doc & { status: Status };
+export type Design = 'classic' | 'arch';
 export type Settings = Doc & {
   name: string; nameEn: string; address: string; addressEn?: string; phone: string; whatsapp: string; email: string; eiin: string; established: string;
   tagline: string; taglineEn?: string; principalName: string; principalNameEn?: string; principalMessage: string; principalMessageEn?: string; principalPhoto: string;
@@ -48,6 +49,8 @@ export type Settings = Doc & {
   logo?: string; facebook?: string; youtube?: string; map?: string;
   /** Urgent announcement across the top of every public page. */
   alertOn?: boolean; alertText?: string; alertTextEn?: string;
+  /** Look of the public site; the original one when never chosen. */
+  design?: Design;
   slideSeconds?: string; slideEffect?: 'fade' | 'slide' | 'zoom';
   /** Lets admins pick from Google Photos. Public by design, not a secret. */
   googleClientId?: string;

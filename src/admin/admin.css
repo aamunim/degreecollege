@@ -119,3 +119,4 @@
 @media (max-width: 400px) { .admin .photo-cards { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .admin, .admin *, .admin *::before { animation: none !important; transition: none !important; } }
 @media print { .admin { display: block; } .admin > aside, .admin-head, .admin-foot, .bar, .chips, .pager, .admin .hint, .application .actions, .toasts, .application:not(.print) { display: none !important; } .admin .box { box-shadow: none; } }
+.designs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; } .designs article { padding: 14px; border: 2px solid var(--line); border-radius: 16px; } .designs .on { border-color: var(--good); } .designs svg:not(.btn svg) { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line); } .designs h2 { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; } .designs p { margin-bottom: 14px; }

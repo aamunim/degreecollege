@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useDesign } from '../lib/design';
 import { local, t, tr } from '../lib/i18n';
 import { plain, Rich } from '../lib/rich';
-import type { Album, CollegeEvent, News, Notice, Teacher } from '../lib/types';
-import { num, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, useDoc, useFullPhoto, useList, useSettings } from '../lib/util';
+import type { Album, CollegeEvent, News, Notice, Routine, Teacher } from '../lib/types';
+import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS } from '../lib/util';
 import { videoSource } from '../lib/video';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
 import { Cover, VideoCard, Viewer } from '../viewer';
@@ -19,14 +20,20 @@ export const NewsCard = ({ n }: { n: News }) => (
   <Link className="news" to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<div>{n.category && <small className="kicker">{tr(n.category)}</small>}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p></div><small>{fmtDate(n.date)}</small></Link>
 );
 export const NoticeRow = ({ n }: { n: Notice }) => (
-  <li><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{n.urgent ? <b className="new urgent">{t('জরুরি')}</b> : isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
+  <li className={n.urgent ? 'hot' : undefined}><Link to={`/notices/${n.id}`}><DateBadge iso={n.date} /><span>{local(n, 'title')}<small>{tr(n.category)}{n.urgent ? <b className="new urgent">{t('জরুরি')}</b> : isNew(n.date) && <b className="new">{t('নতুন')}</b>}</small></span><Views n={n.views} /></Link></li>
 );
 const Chips = ({ list, now, pick }: { list: [key: string, label: string][]; now: string; pick: (k: string) => void }) =>
   <div className="filters">{list.map(([k, l]) => <button key={k} aria-pressed={k === now} onClick={() => pick(k)}>{l}</button>)}</div>;
 const Find = ({ label, value, change }: { label: string; value: string; change: (v: string) => void }) =>
   <label className="find"><Icon name="search" /><input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => change(e.target.value)} /></label>;
 
+/** Notices along a line of months. */
+function Timeline({ rows }: { rows: Notice[] }) {
+  return <div className="timeline">{[...new Set(rows.map((n) => n.date.slice(0, 7)))].map((m) => <section key={m}>
+    <h2>{dateParts(m).month}<small>{dateParts(m).year}</small></h2><ul className="notices">{rows.filter((n) => n.date.startsWith(m)).map((n) => <NoticeRow key={n.id} n={n} />)}</ul></section>)}</div>;
+}
 export function Notices() {
+  const arch = useDesign() === 'arch';
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? '';
   const [search, setSearch] = useState('');
@@ -44,7 +51,7 @@ export function Notices() {
         <select aria-label={t('মাস')} value={months.includes(month) ? month : ''} onChange={(e) => setMonth(e.target.value)}><option value="">{t('সব মাস')}</option>{months.map((m) => <option key={m} value={m}>{fmtDate(m)}</option>)}</select>
         {ended && <button className="btn plain" onClick={() => { setOld(!old); setMonth(''); }}>{old ? t('চলতি নোটিশ') : t('পুরোনো নোটিশ')}</button>}</div>
       <Chips list={options.map((o) => [o, o ? tr(o) : t('সকল')])} now={category} pick={(o) => setParams(o ? { category: o } : {})} />
-      <Each q={{ ...q, data: group?.filter((n) => (!months.includes(month) || n.date.startsWith(month)) && en(`${n.title} ${n.titleEn ?? ''} ${plain(n.body)}`).toLowerCase().includes(wanted)) }} empty={search || month ? t('কোনো নোটিশ মেলেনি।') : t('এই বিভাগে কোনো নোটিশ নেই।')}>{(rows) => (
+      <Each q={{ ...q, data: group?.filter((n) => (!months.includes(month) || n.date.startsWith(month)) && en(`${n.title} ${n.titleEn ?? ''} ${plain(n.body)}`).toLowerCase().includes(wanted)) }} empty={search || month ? t('কোনো নোটিশ মেলেনি।') : t('এই বিভাগে কোনো নোটিশ নেই।')}>{(rows) => arch ? <Timeline rows={[...rows].sort(byDate)} /> : (
         <div className="panel"><ul className="notices">{[...rows].sort(byDate).map((n) => <NoticeRow key={n.id} n={n} />)}</ul></div>
       )}</Each>
     </PageFrame>
@@ -82,18 +89,33 @@ function Poster({ image, photoId, title }: { image: string; photoId?: string; ti
   const src = useFullPhoto({ photoId, image });
   return <><button className="poster" aria-label={t('ছবিটি বড় করে দেখুন')} onClick={() => setOpen(true)}><img src={src} alt={title} /></button>{open && <Viewer photos={[{ id: 'poster', image, photoId }]} start={0} close={() => setOpen(false)} />}</>;
 }
+/** Google Drive and Docs files can be shown inside our page; other files open on their own. */
+const embed = (url: string) => {
+  const drive = /^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(url);
+  if (drive) return `https://drive.google.com/file/d/${drive[1]}/preview`;
+  const doc = /^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{10,})/.exec(url);
+  return doc && `https://docs.google.com/${doc[1]}/d/${doc[2]}/preview`;
+};
+function Attached({ files }: { files: { name: string; url: string }[] }) {
+  const arch = useDesign() === 'arch';
+  const [open, setOpen] = useState('');
+  return <><ul className="attached">{files.map((f, i) => <li key={i}>
+    {arch && embed(f.url) && <button className="btn gold" aria-expanded={open === f.url} onClick={() => setOpen(open === f.url ? '' : f.url)}><Icon name="book" size={18} /> {open === f.url ? t('বন্ধ করুন') : t('এখানেই পড়ুন')}</button>}
+    <a className={arch && embed(f.url) ? 'btn plain' : 'btn'} href={f.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {f.name || t('সংযুক্ত ফাইল দেখুন')}</a></li>)}</ul>
+    {open && <iframe className="paper" src={embed(open) || undefined} title={files.find((f) => f.url === open)?.name || t('সংযুক্ত ফাইল দেখুন')} allow="fullscreen" />}</>;
+}
 export function NoticeView() {
   const { state, data: n, views } = useArticle('notices');
   if (!n) return state;
   const title = local(n, 'title');
-  const files = n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : [];
+  const files = (n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : []).filter((f) => /^https?:/i.test(f.url));
   return <PageFrame title={title}>
     <div className={n.poster ? 'reader' : ''}><article className="prose">
       <p className="muted">{fmtDate(n.date)} · {tr(n.category)} <Views n={views} /></p>
       {n.urgent && <p className="urgent-note">{t('এটি একটি জরুরি নোটিশ')}</p>}
       {phase(n.date, n.until) === 'ended' && <p className="muted">{t('এই নোটিশের মেয়াদ শেষ হয়েছে।')}</p>}
       <Rich text={local(n, 'body')} />
-      {files.length > 0 && <ul className="attached">{files.filter((f) => /^https?:/i.test(f.url)).map((f, i) => <li key={i}><a className="btn" href={f.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {f.name || t('সংযুক্ত ফাইল দেখুন')}</a></li>)}</ul>}
+      {files.length > 0 && <Attached files={files} />}
     </article>{n.poster && <Poster image={n.poster} photoId={n.photoId} title={title} />}</div>
     <Share title={title} />
     <p><Link className="btn" to="/notices"><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link></p>
@@ -128,20 +150,43 @@ export function useUpcoming(limit: number) {
 }
 export const Events = ({ rows }: { rows: CollegeEvent[] }) => <ul className="events">{rows.map((e) => { const d = daysUntil(e.date); return (
   <li key={e.id}><DateBadge iso={e.date} /><span><b>{local(e, 'title')}</b>{e.place && <small><Icon name="pin" size={15} /> {local(e, 'place')}</small>}<em>{d ? `${num(d)} ${t('দিন বাকি')}` : t('আজ')}</em></span></li>); })}</ul>;
+/** The news page laid out like a front page: one lead story, events beside it, the rest in ruled columns. */
+function Paper({ rows, events }: { rows: News[]; events: CollegeEvent[] }) {
+  const lead = rows.find((n) => n.featured) ?? rows[0];
+  const small = (n: News) => <small>{[n.category && tr(n.category), fmtDate(n.date)].filter(Boolean).join(' · ')}</small>;
+  return <div className="front-page"><div className={events.length ? 'top' : 'top whole'}>
+    <Link className="lead-story" to={`/news/${lead.id}`}>{lead.image && <img src={lead.image} alt="" />}<h2>{local(lead, 'title')}</h2><p>{plain(local(lead, 'body'))}</p>{small(lead)}</Link>
+    {events.length > 0 && <aside><h3>{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></aside>}</div>
+    {rows.length > 1 && <div className="columns">{rows.filter((n) => n !== lead).map((n) => <Link key={n.id} to={`/news/${n.id}`}>{n.image && <img src={n.image} alt="" loading="lazy" />}<h3>{local(n, 'title')}</h3><p>{plain(local(n, 'body'))}</p>{small(n)}</Link>)}</div>}</div>;
+}
 export function NewsList() {
+  const arch = useDesign() === 'arch';
   const q = useList('news');
   const [category, setCategory] = useState('');
   const events = useUpcoming(12);
   const shown = q.data?.filter(isPublished);
   const kinds = [...new Set(shown?.map((n) => n.category ?? '').filter(Boolean))];
   return <PageFrame title={t('সংবাদ এবং ইভেন্ট')}>
-    {events.length > 0 && <><h2 className="sub">{t('আসন্ন অনুষ্ঠান')}</h2><Events rows={events} /><h2 className="sub">{t('সংবাদ')}</h2></>}
+    {events.length > 0 && !(arch && shown?.length) && <><h2 className="sub">{t('আসন্ন অনুষ্ঠান')}</h2><Events rows={events} /><h2 className="sub">{t('সংবাদ')}</h2></>}
     {kinds.length > 1 && <Chips list={[['', t('সকল')], ...kinds.map((k): [string, string] => [k, tr(k)])]} now={category} pick={setCategory} />}
-    <Each q={{ ...q, data: shown?.filter((n) => !category || n.category === category) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="cards three">{[...rows].sort(byDate).map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+    <Each q={{ ...q, data: shown?.filter((n) => !category || n.category === category) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => arch ? <Paper rows={[...rows].sort(byDate)} events={events.slice(0, 4)} /> : <div className="cards three">{[...rows].sort(byDate).map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
   </PageFrame>;
 }
 
+/** The principal on top, then everyone under a choice of departments. */
+function Faculty({ rows, searching }: { rows: Teacher[]; searching: boolean }) {
+  const [pick, setPick] = useState('');
+  const head = searching ? undefined : rows.find((p) => !p.department && p.designation.includes('অধ্যক্ষ'));
+  const rest = rows.filter((p) => p !== head);
+  const groups = [...new Set(rest.map((p) => p.department).filter(Boolean))];
+  const now = groups.includes(pick) ? pick : '';
+  return <>
+    {head && <section className="chief"><Link to={`/teacher/${head.id}`} tabIndex={-1} aria-hidden="true"><Avatar src={head.photo} name="" /></Link><div><p>{local(head, 'designation')}</p><h2>{local(head, 'name')}</h2>{head.education && <p className="muted">{local({ ...head, education: head.education }, 'education')}</p>}<Link className="btn" to={`/teacher/${head.id}`}>{t('পরিচিতি দেখুন')} <Icon name="arrow" size={18} /></Link></div></section>}
+    {groups.length > 1 && <Chips list={[['', t('সকল')], ...groups.map((d): [string, string] => [d, local(rest.find((p) => p.department === d)!, 'department')])]} now={now} pick={setPick} />}
+    <div className="cards four faculty" key={now}>{rest.filter((p) => !now || p.department === now).map((p) => <Person key={p.id} t={p} />)}</div></>;
+}
 export function People() {
+  const arch = useDesign() === 'arch';
   const kind = useParams().kind ?? '';
   const [search, setSearch] = useState('');
   const title = { teacher: t('শিক্ষকমন্ডলী'), staff: t('আমাদের কর্মীরা'), retired: t('অবসরপ্রাপ্ত শিক্ষকমন্ডলী') }[kind];
@@ -153,6 +198,7 @@ export function People() {
     {(all?.length ?? 0) > 4 && <div className="finder"><Find label={t('নাম বা বিভাগ দিয়ে খুঁজুন')} value={search} change={setSearch} /></div>}
     <Each q={{ ...q, data: all?.filter((p) => [p.name, p.nameEn, p.designation, p.department, p.departmentEn, tr(p.department)].join(' ').toLowerCase().includes(wanted)) }} empty={wanted ? t('কাউকে পাওয়া যায়নি।') : t('এখনো তথ্য যোগ করা হয়নি।')}>{(rows) => {
       const sorted = [...rows].sort(byOrder);
+      if (arch) return <Faculty key={kind} rows={sorted} searching={Boolean(wanted)} />;
       // Departments appear in the order of their first person, so the principal stays on top.
       return <div className="depts">{[...new Set(sorted.map((p) => p.department))].map((d) => { const group = sorted.filter((p) => p.department === d); return <section key={d} style={{ '--n': Math.min(4, group.length) } as React.CSSProperties}>
         <h2>{d ? local(group[0], 'department') : kind === 'staff' ? t('অফিস') : t('প্রশাসন')}</h2><div>{group.map((p) => <article key={p.id} className="person"><Link to={`/teacher/${p.id}`}><Avatar src={p.photo} name={local(p, 'name')} /><h3>{local(p, 'name')}</h3></Link><p>{local(p, 'designation')}</p></article>)}</div></section>; })}</div>;
@@ -179,10 +225,47 @@ export const Courses = () => (
 );
 
 export const DAYS = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
+/** The clock as the routine needs it, looked at twice a minute. */
+function useClock() {
+  const read = () => { const d = new Date(); return `${WEEKDAYS[d.getDay()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const [now, setNow] = useState(read);
+  useEffect(() => { const id = setInterval(() => setNow(read()), 30_000); return () => clearInterval(id); }, []);
+  const [day, time] = now.split(' ');
+  return { day, time };
+}
+const minutes = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + (m || 0); };
+/** Only starting times are known: a class lasts until the next one starts, an hour at most. */
+function runningTime(rows: Routine[], day: string, time: string) {
+  const starts = [...new Set(rows.filter((r) => r.day === day).map((r) => r.time))].sort();
+  const at = starts.filter((x) => x <= time).length - 1;
+  if (at < 0) return '';
+  const end = Math.min(minutes(starts[at + 1] ?? '24:00'), minutes(starts[at]) + 60);
+  return minutes(time) < end ? starts[at] : '';
+}
+/** One course at a time: a week grid on wide screens, one day at a time on phones. */
+function Week({ rows }: { rows: Routine[] }) {
+  const clock = useClock();
+  const programs = [...new Set(rows.map((r) => r.program))];
+  const [pick, setPick] = useState(programs[0]);
+  const [day, setDay] = useState(DAYS.includes(clock.day) ? clock.day : DAYS[0]);
+  const mine = rows.filter((r) => r.program === (programs.includes(pick) ? pick : programs[0]));
+  const times = [...new Set(mine.map((r) => r.time))].sort();
+  const running = runningTime(mine, clock.day, clock.time);
+  const live = (r: Routine) => r.day === clock.day && r.time === running;
+  const today = mine.filter((r) => r.day === day).sort((a, b) => a.time.localeCompare(b.time));
+  const lesson = (r: Routine) => <div key={r.id} className={live(r) ? 'lesson live' : 'lesson'}>{live(r) && <em>{t('এখন চলছে')}</em>}<b>{tr(r.subject)}</b>{r.teacher && <span>{tr(r.teacher)}</span>}{r.room && <small>{t('কক্ষ')} {tr(r.room)}</small>}</div>;
+  return <>
+    {programs.length > 1 && <Chips list={programs.map((p) => [p, tr(p)])} now={mine[0].program} pick={setPick} />}
+    <div className="scroll week"><table><thead><tr><th>{t('সময়')}</th>{DAYS.map((d) => <th key={d} className={d === clock.day ? 'now' : ''}>{tr(d)}</th>)}</tr></thead>
+      <tbody>{times.map((x) => <tr key={x}><th scope="row">{num(x)}</th>{DAYS.map((d) => <td key={d} className={d === clock.day ? 'now' : ''}>{mine.filter((r) => r.day === d && r.time === x).map(lesson)}</td>)}</tr>)}</tbody></table></div>
+    <div className="day"><div className="day-picks">{DAYS.map((d) => <button key={d} aria-pressed={d === day} onClick={() => setDay(d)}>{tr(d)}{d === clock.day && <small>{t('আজ')}</small>}</button>)}</div>
+      {today.length ? <ol key={day}>{today.map((r) => <li key={r.id}><time>{num(r.time)}</time>{lesson(r)}</li>)}</ol> : <p className="state">{t('এই দিনে ক্লাস নেই।')}</p>}</div></>;
+}
 export function Routines() {
+  const arch = useDesign() === 'arch';
   const q = useList('routines');
   return (
-    <PageFrame title={t('ক্লাস রুটিন')}><Each q={q} empty={t('রুটিন এখনো প্রকাশ করা হয়নি।')}>{(rows) => (
+    <PageFrame title={t('ক্লাস রুটিন')}><Each q={q} empty={t('রুটিন এখনো প্রকাশ করা হয়নি।')}>{(rows) => arch ? <Week rows={rows} /> : (
       <div className="stack">{[...new Set(rows.map((r) => r.program))].map((p) => (
         <section key={p}><h2>{tr(p)}</h2><div className="scroll"><table><thead><tr><th>{t('দিন')}</th><th>{t('সময়')}</th><th>{t('বিষয়')}</th><th>{t('শিক্ষক')}</th><th>{t('কক্ষ')}</th></tr></thead>
           <tbody>{rows.filter((r) => r.program === p).sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.time.localeCompare(b.time)).map((r) => (

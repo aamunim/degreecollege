@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { setTrial } from '../lib/design';
 import { store } from '../lib/store';
+import type { Design } from '../lib/types';
 import { num, refresh, today, useDoc, useSettings } from '../lib/util';
 import { explain, Form, type Row } from './Form';
 import { ask, download, Failed, I, log, Skeleton, toast, useMe } from './kit';
@@ -11,21 +13,48 @@ export function Settings() {
   const q = useDoc('settings', 'site');
   const s = useSettings();
   const [params, setParams] = useSearchParams();
-  const tab = settingsTabs.find((t) => t.id === params.get('tab')) ?? (params.get('tab') === 'backup' ? null : settingsTabs[0]);
-  const button = (id: string, label: string, icon: Parameters<typeof I>[0]['n']) => <button key={id} aria-pressed={(tab?.id ?? 'backup') === id} onClick={() => setParams({ tab: id }, { replace: true })}><I n={icon} size={18} /> {label}</button>;
+  const at = params.get('tab') ?? '';
+  const extra = ['design', 'backup'].includes(at);
+  const tab = settingsTabs.find((t) => t.id === at) ?? settingsTabs[0];
+  // The first save also stores the defaults, so the site stops counting as empty with half its details missing.
+  const save = async (d: object, what: string) => {
+    const { id: _, ...rest } = s;
+    await store.save('settings', { ...(q.data ? {} : rest), ...d } as never, 'site');
+    refresh('settings'); log(me, 'edit', `কলেজের তথ্য: ${what}`);
+  };
+  const button = (id: string, label: string, icon: Parameters<typeof I>[0]['n']) => <button key={id} aria-pressed={(extra ? at : tab.id) === id} onClick={() => setParams({ tab: id }, { replace: true })}><I n={icon} size={18} /> {label}</button>;
   if (q.error) return <Failed retry={q.reload} />;
   if (q.data === undefined) return <Skeleton />;
   return <>
-    <div className="tabs">{settingsTabs.map((t) => button(t.id, t.label, t.icon))}{button('backup', 'ব্যাকআপ', 'download')}</div>
-    {tab ? <section className="box" key={tab.id}>{tab.note && <p className="muted note">{tab.note}</p>}
-      <Form fields={tab.fields} row={s as unknown as Row} save={async (d) => {
-        // The first save also stores the defaults, so the site stops counting as empty with half its details missing.
-        const { id: _, ...rest } = s;
-        await store.save('settings', { ...(q.data ? {} : rest), ...d } as never, 'site');
-        refresh('settings'); log(me, 'edit', `কলেজের তথ্য: ${tab.label}`); toast('সংরক্ষণ হয়েছে।');
-      }} /></section> : <Backup />}
+    <div className="tabs">{button('design', 'ডিজাইন', 'site')}{settingsTabs.map((t) => button(t.id, t.label, t.icon))}{button('backup', 'ব্যাকআপ', 'download')}</div>
+    {at === 'design' ? <Designs now={s.design ?? 'classic'} choose={(design) => save({ design }, 'ডিজাইন')} /> : at === 'backup' ? <Backup /> : <section className="box" key={tab.id}>{tab.note && <p className="muted note">{tab.note}</p>}
+      <Form fields={tab.fields} row={s as unknown as Row} save={async (d) => { await save(d, tab.label); toast('সংরক্ষণ হয়েছে।'); }} /></section>}
   </>;
 }
+
+const DESIGNS: { id: Design; name: string; text: string }[] = [
+  { id: 'classic', name: 'ক্লাসিক', text: 'শুরু থেকে যে ডিজাইনটি চলছে। সোজাসাপটা সাজানো, সব পর্দায় উপরে মেনু।' },
+  { id: 'arch', name: 'খিলান', text: 'নতুন ডিজাইন। কোর্সের দরজা, নোটিশের ট্যাব, ছবি-ভিডিওর কোলাজ আর মোবাইলে নিচের মেনু।' },
+];
+/** Which look visitors get. Both read the same content, so switching back and forth loses nothing. */
+function Designs({ now, choose }: { now: Design; choose: (d: Design) => Promise<void> }) {
+  const go = useNavigate();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setTrial(null), []);
+  const pick = async (d: (typeof DESIGNS)[number]) => {
+    setBusy(true);
+    try { await choose(d.id); toast(`"${d.name}" ডিজাইন চালু হয়েছে।`); } catch (err) { toast(explain(err), false); }
+    setBusy(false);
+  };
+  return <section className="box"><p className="muted note">যেটি চালু করবেন, সবাই ওয়েবসাইটে সেটিই দেখবেন। নোটিশ, ছবি বা অন্য কোনো তথ্য বদলাবে না, আর যেকোনো সময় আগেরটিতে ফেরা যাবে।</p>
+    <div className="designs">{DESIGNS.map((d) => <article key={d.id} className={now === d.id ? 'on' : ''}><Sketch id={d.id} />
+      <h2>{d.name}{now === d.id && <span className="tag approved">এখন চলছে</span>}</h2><p className="muted">{d.text}</p>
+      <div className="actions">{now !== d.id && <button className="btn" disabled={busy} onClick={() => pick(d)}>এই ডিজাইন চালু করুন</button>}
+        <button className="btn plain" onClick={() => { go('/'); setTrial(d.id); }}><I n="site" size={18} /> দেখে নিন</button></div></article>)}</div></section>;
+}
+const Sketch = ({ id }: { id: Design }) => <svg viewBox="0 0 320 200" aria-hidden="true"><path fill="#fff" d="M0 0h320v200H0z" /><path fill="#0f2f57" d="M0 14h320v10H0z" /><path fill="#a5d3ec" d="M0 24h320v62H0z" /><path fill="#fff" d="M110 40h100v6H110z" />
+  {id === 'classic' ? <><path fill="#e9f3fa" d="M22 76h276v20H22z" /><path fill="#0f2f57" d="M22 106h178v14H22z" /><path fill="#d5e1eb" d="M22 124h178v5H22zM22 133h178v5H22z" /><path fill="#cfe3f1" d="M226 138v-16a16 16 0 0132 0v16z" /><path fill="#0f2f57" d="M50 200v-20a30 30 0 0160 0v20z" /><path fill="#0d6a6b" d="M130 200v-20a30 30 0 0160 0v20z" /><path fill="#8c2f3f" d="M210 200v-20a30 30 0 0160 0v20z" /></>
+    : <><path fill="#e9f3fa" d="M22 76h276v20H22z" /><path fill="#f2a91e" d="M22 76h92v20H22z" /><path fill="#0f2f57" d="M22 104h30v6H22zM22 110h178v12H22z" /><path fill="#d5e1eb" d="M56 104h30v6H56zM90 104h30v6H90zM22 126h178v5H22zM214 110h84v9h-84zM214 122h84v9h-84z" />{[['#14406f', 50], ['#128082', 130], ['#a53b4d', 210]].map(([c, x]) => <g key={c}><path fill="#ffe7ad" d={`M${x} 172v-4a30 28 0 0160 0v4z`} /><path fill={String(c)} d={`M${x} 172h29v28H${x}zM${Number(x) + 31} 172h29v28h-29z`} /></g>)}</>}</svg>;
 
 function Backup() {
   const [step, setStep] = useState('');

@@ -26,7 +26,7 @@ const CORNER: { title: string; icon: IconName; links: [string, string][] }[] = [
 const Go = ({ to, children }: { to: string; children: string }) =>
   to.startsWith('/') ? <Link to={to}>{tr(children)}</Link> : <a href={to} target="_blank" rel="noreferrer">{tr(children)}</a>;
 
-const SERVICES: [string, string, IconName][] = [
+export const SERVICES: [string, string, IconName][] = [
   ['ভর্তির আবেদন', '/admission', 'form'], ['আমার ফলাফল', '/student', 'award'], ['ক্লাস রুটিন', '/routine', 'calendar'],
   ['সিলেবাস', '/files/syllabus', 'book'], ['পরীক্ষার রুটিন', '/files/exam', 'exam'], ['শিক্ষকমন্ডলী', '/people/teacher', 'person'],
 ];
@@ -38,7 +38,7 @@ function HeroImage({ slide, active }: { slide: Slide; active: boolean }) {
   return <img src={useFullPhoto(tall)} alt={active ? local(slide, 'title') || t('কলেজ') : ''} aria-hidden={!active} className={active ? 'active' : ''} style={{ objectPosition: slide.focus ? `center ${slide.focus}` : undefined }} />;
 }
 
-function Hero() {
+export function Hero() {
   const settings = useSettings();
   const q = useList('slides', { sort: ['order', 'asc'] });
   const none: Slide[] = [{ id: 'campus', title: '', image: CAMPUS, photoId: '', order: 0 }];
@@ -73,21 +73,39 @@ function Hero() {
         <button className="prev" aria-label={t('আগের ছবি')} onClick={() => setAt(i - 1)}><Icon name="back" /></button>
         <button className="next" aria-label={t('পরের ছবি')} onClick={() => setAt(i + 1)}><Icon name="arrow" /></button>
         {n <= 8
-          ? <div className="dots">{slides.map((s, k) => <button key={s.id} aria-label={`${t('ছবি')} ${num(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)} />)}</div>
+          ? <div className={`dots ${paused ? 'held' : ''}`} style={{ '--wait': `${wait}ms` } as React.CSSProperties}>{slides.map((s, k) => <button key={s.id} aria-label={`${t('ছবি')} ${num(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)}>{k === i && <i key={at} />}</button>)}</div>
           : <div className="dots count">{num(i + 1)} / {num(n)}</div>}
       </>}
     </section>
   );
 }
 /** The latest notices, moving slowly under the menu. Stops under the pointer or keyboard focus. */
-function Ticker({ rows }: { rows: Notice[] }) {
+export function Ticker({ rows }: { rows: Notice[] }) {
   if (!rows.length) return null;
   const items = (copy: boolean) => <span aria-hidden={copy}>{rows.map((n) => <Link key={n.id} to={`/notices/${n.id}`} tabIndex={copy ? -1 : undefined}>{n.urgent && <b>{t('জরুরি')}</b>}{local(n, 'title')}</Link>)}</span>;
   return <div className="ticker"><strong>{t('সর্বশেষ')}</strong><div><p>{items(false)}{items(true)}</p></div></div>;
 }
 
-const Title = ({ children, to, more }: { children: string; to?: string; more?: string }) => (
+export const Title = ({ children, to, more }: { children: string; to?: string; more?: string }) => (
   <div className="title"><h2>{children}</h2>{to && <Link to={to}>{more ?? t('সব দেখুন')} <Icon name="arrow" size={17} /></Link>}</div>
+);
+
+export function Apply() {
+  const s = useSettings();
+  return (
+    <section className="apply"><div className="wrap">
+      <div><h2>{s.admissionOpen ? t('ঘরে বসেই ভর্তির আবেদন') : t('ভর্তির আবেদনের অবস্থা জানুন')}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? t('আবেদন শুরু করুন') : t('অবস্থা দেখুন')} <Icon name="arrow" size={18} /></Link></div>
+      <ol><li><b>{t('ফরম পূরণ করুন')}</b>{t('মোবাইল থেকেই নাম, ঠিকানা ও এসএসসির তথ্য দিন।')}</li><li><b>{t('কোড লিখে রাখুন')}</b>{t('জমা দিলেই একটি ট্র্যাকিং কোড পাবেন।')}</li><li><b>{t('অবস্থা জানুন')}</b>{t('কোড দিয়ে যেকোনো সময় ফল দেখুন।')}</li></ol>
+    </div></section>
+  );
+}
+export const Directory = () => (
+  <section className="section directory"><div className="wrap">
+    <Title>{t('একাডেমিক কর্নার')}</Title>
+    <div className="cards three">{CORNER.map((c) => <section key={c.title}><h3><Icon name={c.icon} size={26} />{tr(c.title)}</h3><ul>{c.links.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul></section>)}</div>
+    <h3 className="official">{t('গুরুত্বপূর্ণ লিংক')}</h3>
+    <ul className="links">{OFFICIAL.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul>
+  </div></section>
 );
 
 export function Home() {
@@ -138,10 +156,7 @@ export function Home() {
         )}</Each>
       </div></section>
 
-      <section className="apply"><div className="wrap">
-        <div><h2>{s.admissionOpen ? t('ঘরে বসেই ভর্তির আবেদন') : t('ভর্তির আবেদনের অবস্থা জানুন')}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? t('আবেদন শুরু করুন') : t('অবস্থা দেখুন')} <Icon name="arrow" size={18} /></Link></div>
-        <ol><li><b>{t('ফরম পূরণ করুন')}</b>{t('মোবাইল থেকেই নাম, ঠিকানা ও এসএসসির তথ্য দিন।')}</li><li><b>{t('কোড লিখে রাখুন')}</b>{t('জমা দিলেই একটি ট্র্যাকিং কোড পাবেন।')}</li><li><b>{t('অবস্থা জানুন')}</b>{t('কোড দিয়ে যেকোনো সময় ফল দেখুন।')}</li></ol>
-      </div></section>
+      <Apply />
 
       <section className="section"><div className="wrap">
         <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{t('আমাদের শিক্ষকমন্ডলী')}</Title>
@@ -164,12 +179,7 @@ export function Home() {
         <div className={videos.length > 1 ? 'video-home' : 'video-one'}><VideoCard video={lead} />{videos.length > 1 && <div>{videos.filter((v) => v.id !== lead.id).slice(0, 3).map((v) => <VideoCard key={v.id} video={v} />)}</div>}</div>
       </div></section>}
 
-      <section className="section directory"><div className="wrap">
-        <Title>{t('একাডেমিক কর্নার')}</Title>
-        <div className="cards three">{CORNER.map((c) => <section key={c.title}><h3><Icon name={c.icon} size={26} />{tr(c.title)}</h3><ul>{c.links.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul></section>)}</div>
-        <h3 className="official">{t('গুরুত্বপূর্ণ লিংক')}</h3>
-        <ul className="links">{OFFICIAL.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul>
-      </div></section>
+      <Directory />
     </>
   );
 }
