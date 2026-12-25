@@ -239,7 +239,7 @@ private const val AWAY = 120_000L
 @Composable
 fun Guard(ui: Ui) {
     if (!Prefs.guarded) return
-    val activity = androidx.activity.compose.LocalActivity.current as? androidx.fragment.app.FragmentActivity ?: return
+    val activity = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity ?: return
     val app = ui.app; val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) { val watch = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) app.leftAt = android.os.SystemClock.elapsedRealtime(); if (e == androidx.lifecycle.Lifecycle.Event.ON_START && app.leftAt > 0 && android.os.SystemClock.elapsedRealtime() - app.leftAt > AWAY) app.unlocked = false }; owner.lifecycle.addObserver(watch); onDispose { owner.lifecycle.removeObserver(watch) } }
     if (app.unlocked) return
@@ -272,7 +272,7 @@ fun Choices(ui: Ui) = Column(Modifier.fillMaxSize().background(MaterialTheme.col
         choice(t("ভাষা", "Language"), listOf("bn" to "বাংলা", "en" to "English"), Prefs.lang, Prefs::chooseLang)
         choice(t("থিম", "Theme"), listOf("" to t("ফোনের মতো", "As phone"), "light" to t("দিন", "Light"), "dark" to t("রাত", "Dark")), Prefs.theme, Prefs::chooseTheme)
         choice(t("লেখার মাপ", "Text size"), listOf(.9f to t("ছোট", "Small"), 1f to t("সাধারণ", "Normal"), 1.15f to t("বড়", "Large"), 1.3f to t("আরও বড়", "Larger")), Prefs.scale, Prefs::chooseScale)
-        val context = LocalContext.current; val activity = androidx.activity.compose.LocalActivity.current as? androidx.fragment.app.FragmentActivity; val able = activity != null && ui.app.prover.able(activity)
+        val context = LocalContext.current; val activity = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity; val able = activity != null && ui.app.prover.able(activity)
         Card(pad = 0.dp) { Box(Modifier.padding(12.dp, 4.dp)) { Toggle(t("আঙুলের ছাপ দিয়ে খুলবে", "Open with a fingerprint"), if (able) t("অথবা ফোনের পিন বা প্যাটার্ন", "Or the phone's PIN or pattern") else t("আগে ফোনের সেটিংসে লক চালু করুন", "First set a lock in the phone's settings"), Prefs.guarded, able) { on -> ui.app.prover.ask(activity!!) { if (it) { ui.app.unlocked = true; Prefs.guard(on) } } } } }; Gap(10.dp)
         UpdateCard(ui); Gap(6.dp)
         Card(pad = 0.dp) {

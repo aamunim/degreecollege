@@ -28,7 +28,7 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w360dp-h760dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreenTest {
-    @get:Rule val rule = createAndroidComposeRule<androidx.fragment.app.FragmentActivity>()
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val fake = Fake(); private lateinit var app: App
     @Before fun open() { app = fake.start(); coil3.SingletonImageLoader.setUnsafe(app.newImageLoader(app).newBuilder().crossfade(false).allowHardware(false).build()) }
     @After fun close() = fake.stop()
@@ -69,7 +69,7 @@ class ScreenTest {
         tap("ছবি তুলে প্রকাশ করুন"); snap(); tap("নতুন স্লাইড"); see("প্রকাশ করুন"); tap("প্রকাশ করুন"); until { fake.all("slides").size == 3 }; assertTrue(fake.all("slides").all { fake.value(it, "image")!!.length > 100 && fake.value(it, "photoId") != "" })
     }
     @Test fun lock() {
-        var answer = false; var asked = 0; app.prover = object : Prover { override fun able(activity: androidx.fragment.app.FragmentActivity) = true; override fun ask(activity: androidx.fragment.app.FragmentActivity, done: (Boolean) -> Unit) { asked++; done(answer) } }
+        var answer = false; var asked = 0; app.prover = object : Prover { override fun able(activity: androidx.activity.ComponentActivity) = true; override fun ask(activity: androidx.activity.ComponentActivity, done: (Boolean) -> Unit) { asked++; done(answer) } }
         show("settings"); press("আঙুলের ছাপ দিয়ে খুলবে"); assertFalse("needs proof", Prefs.guarded); answer = true; press("আঙুলের ছাপ দিয়ে খুলবে"); assertTrue(Prefs.guarded); see("অ্যাপের ডিজাইন"); rule.onNodeWithText("খুলুন").assertDoesNotExist()
         answer = false; app.unlocked = false; see("অ্যাপটি লক করা আছে"); shot("lock"); tap("খুলুন"); see("লক করা আছে"); answer = true; tap("খুলুন"); gone("লক করা আছে"); assertTrue(asked >= 4)
         app.unlocked = false; answer = false; see("লক করা আছে"); tap("পাসওয়ার্ড দিয়ে ঢুকুন"); see("লগইন করুন"); assertNull(app.cloud.me); assertFalse(Prefs.guarded)

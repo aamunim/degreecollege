@@ -10,8 +10,8 @@ android {
         applicationId = "com.hkadc.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.0"
+        versionCode = 11
+        versionName = "1.0.1"
         // Another site (-Psite=http://10.0.2.2:4190) is for trying the app on an emulator.
         manifestPlaceholders["plain"] = providers.gradleProperty("site").getOrElse("").startsWith("http://")
         // Public web config, the same as on the website: access is controlled by firestore.rules.
@@ -47,7 +47,8 @@ android {
     }
     androidResources { localeFilters += listOf("en", "bn") }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "2g"; it.maxParallelForks = 2; System.getProperty("robo")?.let { d -> it.systemProperty("robolectric.dependency.repo.url", d) } } } }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging { // One copy of the licence is in assets; the rest only tells build tools and reflection about the libraries.
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/**/LICENSE.txt", "/META-INF/*.version", "/kotlin/**", "/DebugProbesKt.bin") }
 }
 
 dependencies {
@@ -59,8 +60,6 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
-    implementation("androidx.biometric:biometric:1.4.0")
-    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
