@@ -30,4 +30,11 @@ export const SECTIONS = {
   'files/result': ['পরীক্ষার ফলাফল', 'প্রকাশিত পরীক্ষার ফলাফল'],
   'files/form': ['ফর্ম ও ফাইল', 'দরকারি ফর্ম ও ফাইল'],
 };
+/** Where a forwarding rule for an address is kept. Empty when the address cannot have one. */
+export function addressKey(path) {
+  let clean = String(path).split(/[?#]/)[0];
+  try { clean = decodeURIComponent(clean); } catch { /* kept as written */ }
+  const key = clean.normalize('NFC').split('/').filter(Boolean).join('~');
+  return key && key.length <= 150 && !/^\.+$|^__/.test(key) ? key : '';
+}
 export const HOME_TEXT = 'অফিসিয়াল ওয়েবসাইট: নোটিশ, ভর্তি, রুটিন ও ফলাফল';

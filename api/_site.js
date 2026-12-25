@@ -13,10 +13,14 @@ export const siteOf = (request) => {
 export function asked(request) {
   const url = new URL(request.url);
   if (url.pathname === '/') return { col: 'home', id: '' };
-  const parts = url.pathname.split('/').filter(Boolean);
+  const inside = url.pathname.startsWith('/api/'), q = url.searchParams;
+  const path = inside ? q.get('path') ?? '' : url.pathname;
+  const robots = path === '/robots.txt' || q.has('robots'), llms = path === '/llms.txt' || q.has('llms');
+  if (inside && !q.has('path')) return { col: q.get('col') ?? '', id: q.get('id') ?? '', path: `${q.get('col') ?? ''}/${q.get('id') ?? ''}`, robots, llms };
+  const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'picture') parts.shift();
-  const [col = '', id = ''] = parts[0] && parts[0] !== 'api' ? parts : [url.searchParams.get('col') ?? '', url.searchParams.get('id') ?? ''];
-  return { col, id, robots: url.pathname === '/robots.txt' || url.searchParams.has('robots') };
+  const [col = '', id = ''] = parts.length > 2 || parts[0] === 'home' ? [] : parts;
+  return { col, id, path, robots, llms };
 }
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
 /** A future date keeps a notice or news item off the site until then. */
@@ -51,7 +55,7 @@ export async function find(col, key, fields) {
   return own ?? named;
 }
 const SITE = ['name', 'nameEn', 'phone', 'email', 'address', 'established', 'facebook', 'youtube'];
-const SEO = ['sep', 'short', 'bare', 'homeTitle', 'homeText', 'sections', 'hide', 'closed', 'noAi', 'google', 'bing', 'shareAt'];
+const SEO = ['sep', 'short', 'bare', 'homeTitle', 'homeText', 'sections', 'hide', 'closed', 'noAi', 'google', 'bing', 'shareAt', 'noPing'];
 let known = { at: 0 };
 /** The college's details and its SEO choices, asked for at most once a minute. */
 export async function choices() {
@@ -84,3 +88,5 @@ export const ITEMS = {
   videos: { from: 'videoAlbums', fields: ['title', 'date'], about: 'ভিডিও অ্যালবাম' },
   page: { from: 'pages', fields: ['title', 'body', 'slug', 'seo'], slug: true },
 };
+/** The address this item should be known by. */
+export const addressOf = (site, col, d) => `${site}/${col}/${d.slug || d.id}`;

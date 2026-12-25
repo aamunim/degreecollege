@@ -3,10 +3,13 @@
   "rewrites": [
     { "source": "/", "destination": "/api/page?col=home" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/llms.txt", "destination": "/api/sitemap?llms=1" },
     { "source": "/robots.txt", "destination": "/api/sitemap?robots=1" },
     { "source": "/picture/:col/:id", "destination": "/api/picture?col=:col&id=:id" },
     { "source": "/:col(notices|news|teacher|gallery|videos|page|people|files)/:id", "destination": "/api/page?col=:col&id=:id" },
     { "source": "/:col(notices|news|courses|routine|gallery|videos|principal|contact|admission|privacy)", "destination": "/api/page?col=:col" },
-    { "source": "/((?!api/).*)", "destination": "/app.html" }
+    { "source": "/(admin|student|login)", "destination": "/app.html" },
+    { "source": "/(admin|assets)/(.*)", "destination": "/app.html" },
+    { "source": "/:path((?!api/).*)", "destination": "/api/page?path=/:path" }
   ]
 }

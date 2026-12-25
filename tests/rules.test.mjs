@@ -189,3 +189,23 @@ test('admission: rejects self-approval, bad phone, extra fields, overwrite', asy
 test('the site takes no payments', async () => {
   await assertFails(setDoc(doc(as('s1'), 'payments/p'), { studentUid: 's1', amount: 500 }));
 });
+test('old addresses: visitors follow them, only website admins write them', async () => {
+  const boss = as('boss');
+  await assertSucceeds(setDoc(doc(boss, 'redirects/old'), { from: '/old', to: '/new' }));
+  await assertSucceeds(getDoc(doc(guest(), 'redirects/old')));
+  await assertFails(getDocs(collection(guest(), 'redirects')));
+  await assertFails(setDoc(doc(guest(), 'redirects/x'), { from: '/x', to: '/y' }));
+  for (const to of ['//evil.example', 'javascript:alert(1)', 'http://plain.example', 5]) await assertFails(setDoc(doc(boss, 'redirects/x'), { from: '/x', to }));
+  await assertSucceeds(setDoc(doc(boss, 'redirects/x'), { from: '/x', to: '/' }));
+});
+test('missing addresses: visitors only add to the count', async () => {
+  const ref = (db) => doc(db, 'missing/wrong'), first = { path: '/wrong', hits: 1, last: '2026-01-01' };
+  await assertFails(setDoc(ref(guest()), { ...first, hits: 9 }));
+  await assertFails(setDoc(ref(guest()), { ...first, who: 'x' }));
+  await assertSucceeds(setDoc(ref(guest()), first));
+  await assertSucceeds(updateDoc(ref(guest()), { hits: increment(1), last: '2026-01-02' }));
+  await assertFails(updateDoc(ref(guest()), { hits: increment(5), last: '2026-01-02' }));
+  await assertFails(updateDoc(ref(guest()), { hits: increment(1), path: '/y' }));
+  await assertFails(getDoc(ref(guest())));
+  await assertSucceeds(getDocs(collection(as('boss'), 'missing')));
+});

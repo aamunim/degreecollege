@@ -54,6 +54,21 @@ service cloud.firestore {
         || (signed(request.resource.data) == signed(resource.data)
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'body', 'date', 'memo', 'urgent']))));
     }
+    // Old addresses and where they lead now. The id is the old address with ~ for /.
+    match /redirects/{id} {
+      allow get: if true;
+      allow list, delete: if can('website');
+      allow create, update: if can('website') && request.resource.data.to is string && request.resource.data.to.size() <= 500
+        && request.resource.data.to.matches('^(/|/[^/].*|https://.+)$');
+    }
+    // Addresses visitors asked for that do not exist: only the address and a count, nothing about the visitor.
+    match /missing/{id} {
+      allow read, delete: if can('website');
+      allow create: if id.size() <= 150 && request.resource.data.keys().hasOnly(['path', 'hits', 'last']) && request.resource.data.hits == 1
+        && text(request.resource.data.path, 200) && request.resource.data.path.matches('^/.*$') && text(request.resource.data.last, 10);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hits', 'last'])
+        && request.resource.data.hits == resource.data.hits + 1 && text(request.resource.data.last, 10);
+    }
     // Finished pages of approved notices, opened one by one from the notice.
     match /letters/{id} {
       allow get: if true;

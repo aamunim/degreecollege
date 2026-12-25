@@ -13,7 +13,7 @@ const TEXT: Record<'bn' | 'en', [string, string[]][]> = {
     ['সবাই যা দেখতে পায়', ['নোটিশ, সংবাদ, ছবি এবং শিক্ষক ও কর্মচারীদের পরিচিতি সবার জন্য প্রকাশিত।']],
     ['ওয়েবসাইট দেখার সময়', [
       'এই ওয়েবসাইটে কোনো বিজ্ঞাপন নেই এবং আপনাকে অনুসরণ করার কোনো ব্যবস্থা নেই।',
-      'নোটিশ ও সংবাদ কতবার দেখা হয়েছে শুধু সেই সংখ্যা গোনা হয়, কে দেখেছেন তা রাখা হয় না।',
+      'নোটিশ ও সংবাদ কতবার দেখা হয়েছে শুধু সেই সংখ্যা গোনা হয়, কে দেখেছেন তা রাখা হয় না। ভুল ঠিকানায় কেউ এলে শুধু ঠিকানাটি ও সংখ্যা রাখা হয়।',
       'ভাষা, ডার্ক মোড ও লেখার মাপের পছন্দ এবং লগইন আপনার নিজের ব্রাউজারে জমা থাকে।']],
     ['তথ্য কোথায় থাকে', [
       'ওয়েবসাইটটি Vercel-এ চলে এবং তথ্য Google Firebase-এ থাকে। তাদের সার্ভার বাংলাদেশের বাইরে হতে পারে। সংযোগের জন্য তারা আইপি ঠিকানার মতো কারিগরি তথ্য পায়।',
@@ -29,7 +29,7 @@ const TEXT: Record<'bn' | 'en', [string, string[]][]> = {
     ['What everyone can see', ['Notices, news, photos and the profiles of teachers and staff are public.']],
     ['When you visit', [
       'This website has no advertising and does not track you.',
-      'We count how many times a notice or news item was viewed, not who viewed it.',
+      'We count how many times a notice or news item was viewed, not who viewed it. When someone opens a wrong address, only that address and a count are kept.',
       'Your language, dark mode and text size choices, and your login, are kept in your own browser.']],
     ['Where information is kept', [
       'The website runs on Vercel and its data is stored in Google Firebase. Their servers may be outside Bangladesh. To connect you, they receive technical details such as your IP address.',

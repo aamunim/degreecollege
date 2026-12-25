@@ -1,8 +1,22 @@
 // sitemap.xml lists every public page for search engines; robots.txt tells them where it is.
-import { all, asked, choices, isHidden, isPublic, SECTIONS, siteOf, xml } from './_site.js';
+import { addressOf, all, asked, choices, HOME_TEXT, NAME, isHidden, isPublic, SECTIONS, siteOf, summary, xml } from './_site.js';
 
+/** A plain guide to the site for AI assistants, following llmstxt.org. */
+async function guide(site) {
+  const { seo, site: s } = await choices();
+  if (seo.closed || seo.noAi) return new Response('not offered', { status: 404 });
+  const shown = (col) => (rows) => (isHidden(col, seo) ? [] : rows.filter((r) => isPublic(col, r) && !r.seo?.hide));
+  const [pages, notices, news] = await Promise.all([all('pages', ['title', 'slug', 'seo']).then(shown('page')), all('notices', ['title', 'date', 'slug', 'seo']).then(shown('notices')), all('news', ['title', 'date', 'slug', 'seo']).then(shown('news'))]);
+  const word = (t) => summary(t, 200).replace(/[[\]]/g, ' ');
+  const link = (col) => (r) => `- [${word(r.title)}](${addressOf(site, col, r)})${r.date ? `: ${r.date}` : ''}`;
+  const recent = (rows) => rows.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
+  const part = (name, lines) => (lines.length ? `\n## ${name}\n\n${lines.join('\n')}\n` : '');
+  const text = `# ${s.name || NAME}\n\n> ${summary(seo.homeText || HOME_TEXT, 300)}\n${part('পাতা', [...Object.entries(SECTIONS).filter(([p]) => p !== 'gallery/other' && !isHidden(p.split('/')[0], seo)).map(([p, [t, d]]) => `- [${t}](${site}/${p}): ${d}`), ...pages.map(link('page'))])}${part('সাম্প্রতিক নোটিশ', recent(notices).map(link('notices')))}${part('সংবাদ', recent(news).map(link('news')))}`;
+  return new Response(text, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=3600' } });
+}
 export async function GET(request) {
   const site = siteOf(request);
+  if (asked(request).llms) return guide(site).catch(() => new Response('try again later', { status: 503, headers: { 'cache-control': 'no-store' } }));
   if (asked(request).robots) {
     const { seo } = await choices().catch(() => ({}));
     if (!seo) return new Response('try again later', { status: 503, headers: { 'cache-control': 'no-store' } });

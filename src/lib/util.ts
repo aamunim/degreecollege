@@ -105,6 +105,11 @@ export function useSession() {
 }
 
 /** Counts a notice or news item once per browser session, then lets lists fetch the new number. */
+/** Once per browser session for each address, so a reload does not count again. */
+export function noteMissing(key: string, path: string) {
+  try { if (sessionStorage.getItem(`missing-${key}`)) return; sessionStorage.setItem(`missing-${key}`, '1'); } catch { /* counted each time then */ }
+  store.noteMissing(key, path.slice(0, 200), today()).catch(() => {}); // Never in the visitor's way.
+}
 const seen = new Set<string>();
 export async function countView(col: 'notices' | 'news', id: string) {
   const key = `seen-${id}`;
