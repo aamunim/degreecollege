@@ -15,11 +15,12 @@ const DATA = {
   },
   redirects: { 'old-page': { to: '/admission' }, 'notices~gone': { to: '/notices/my-notice' }, 'পুরোনো': { to: '/page/ইতিহাস?a=%26' }, out: { to: 'https://example.com/x' }, bad: { to: '//evil.example' }, loop: { to: '/loop' } },
   pages: { history: { title: 'ইতিহাস', body: 'কথা $& কথা' } }, albums: { empty: { title: 'খালি', date: '2020-01-01', count: 0 } },
+  gallery: { g1: { title: 'মাঠ', albumId: 'field', image: JPG, date: '2020-01-01' } }, photos: { big: { image: JPG } }, teachers: { t1: { name: 'শিক্ষক', photo: 'data:image/svg+xml,%3Csvg/%3E' } },
 };
 const wrap = (v) => (typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(wrap) } } : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v });
 const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, wrap(v)]));
 const doc = (col, id) => ({ name: `x/${col}/${id}`, fields: fields(DATA[col][id]) });
-let down = false, server, site, page, picture, sitemap, ping;
+let down = false, server, site, page, picture, sitemap, ping, app;
 const told = [];
 before(async () => {
   server = createServer(async (q, r) => {
@@ -28,8 +29,8 @@ before(async () => {
     if (pathname.endsWith(':runQuery')) {
       let body = ''; for await (const c of q) body += c;
       if (down) { r.statusCode = 500; return r.end(); }
-      const { from, where } = JSON.parse(body).structuredQuery, want = where.fieldFilter.value.stringValue;
-      const hit = Object.keys(DATA[from[0].collectionId] ?? {}).find((x) => DATA[from[0].collectionId][x].slug === want);
+      const { from, where } = JSON.parse(body).structuredQuery, want = where.fieldFilter.value.stringValue, by = where.fieldFilter.field.fieldPath;
+      const hit = Object.keys(DATA[from[0].collectionId] ?? {}).find((x) => DATA[from[0].collectionId][x][by] === want);
       return r.end(JSON.stringify([hit ? { document: doc(from[0].collectionId, hit) } : { readTime: 'x' }]));
     }
     if (pathname === '/indexnow') { let b = ''; for await (const c of q) b += c; told.push(JSON.parse(b)); r.statusCode = 202; return r.end(); }
@@ -42,7 +43,7 @@ before(async () => {
   site = `http://127.0.0.1:${server.address().port}`;
   process.env.FIRESTORE_URL = site;
   process.env.INDEXNOW_URL = `${site}/indexnow`;
-  [page, picture, sitemap, ping] = await Promise.all(['page', 'picture', 'sitemap', 'ping'].map((f) => import(`../api/${f}.js`)));
+  [page, picture, sitemap, ping, app] = await Promise.all(['page', 'picture', 'sitemap', 'ping', 'app'].map((f) => import(`../api/${f}.js`)));
 });
 after(() => server.close());
 const open = async (fn, path) => { const r = await fn.GET(new Request(site + path)); return { status: r.status, cache: r.headers.get('cache-control'), type: r.headers.get('content-type'), text: await r.text() }; };
@@ -142,4 +143,25 @@ test('llms.txt follows the choice about AI', async () => {
     assert.equal(r.status, 200);
     assert.ok(r.text.startsWith('# আমাদের কলেজ') && r.text.includes('/notices/my-notice)') && !r.text.includes('/later') && !r.text.includes('লুকানো') && !r.text.includes('/videos)'));
   } finally { Date.now = now; DATA.settings.seo.noAi = true; await new Promise((r) => setTimeout(r, 5)); }
+});
+
+test('the app gets everything public in small answers, and nothing before its date', async () => {
+  const news = await open(app, '/api/app?part=notices'), rest = await open(app, '/api/app?part=rest'), album = await open(app, '/api/app?part=album&id=field');
+  for (const r of [news, rest, album]) { assert.equal(r.status, 200); assert.match(r.cache, /s-maxage=\d+/); assert.ok(!r.text.includes('data:image') && !r.text.includes('গোপন')); }
+  const poster = JSON.parse(news.text).notices.find((n) => n.id === 'a').poster;
+  assert.match(poster, /^\/api\/app\?pic=notices\/a\/poster&v=\w{10}$/);
+  const shown = await open(app, poster);
+  assert.deepEqual([shown.status, shown.type, shown.text], [200, 'image/jpeg', 'picture']);
+  assert.match(shown.cache, /immutable/);
+  assert.equal(JSON.parse(rest.text).settings.name, 'আমাদের কলেজ');
+  assert.equal(JSON.parse(album.text).photos.length, 1);
+  assert.equal((await open(app, '/api/app?photo=big')).text, 'picture');
+  assert.equal((await open(app, JSON.parse(rest.text).teachers[0].photo)).type, 'image/svg+xml');
+});
+test('the app cannot be used to read anything else', async () => {
+  assert.equal((await open(app, '/api/app?pic=notices/later/poster')).status, 404);
+  assert.equal((await open(app, '/api/app?photo=missing')).status, 404);
+  for (const q of ['', '?part=students', '?pic=students/x/photo', '?pic=notices/a/title', '?pic=notices/../poster', '?part=album&id=../students', '?photo=a/b', '?pic=constructor/a/name']) assert.equal((await open(app, `/api/app${q}`)).status, 400, q);
+  down = true;
+  try { const r = await open(app, '/api/app?part=rest'); assert.deepEqual([r.status, r.cache], [503, 'no-store']); } finally { down = false; }
 });
