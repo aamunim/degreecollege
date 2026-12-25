@@ -60,7 +60,7 @@ export function Layout() {
   return (
     <>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('মূল অংশে যান')}</a>
-      {trial && <p className="trial" role="status">{t('ডিজাইনটি শুধু আপনি দেখছেন।')} <Link to="/admin/settings?tab=design">{t('এডমিন প্যানেলে ফিরুন')}</Link></p>}
+      {trial && <p className="trial" role="status">{t('ডিজাইনটি শুধু আপনি দেখছেন।')} <Link to="/admin/design">{t('এডমিন প্যানেলে ফিরুন')}</Link></p>}
       {store.demo && <p className="demo">{t('ডেমো সংস্করণ: তথ্যগুলো নমুনা, আর পরিবর্তন শুধু এই ব্রাউজারেই থাকে।')}</p>}
       {s.alertOn && s.alertText && <p className="alert-bar" role="alert"><b>{t('জরুরি')}</b> {activeLang() === 'en' && s.alertTextEn ? s.alertTextEn : s.alertText}</p>}
       <div className="topline"><div className="wrap">
