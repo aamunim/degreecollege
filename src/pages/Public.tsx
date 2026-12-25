@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { addressKey } from '../../api/_text.js';
 import { useDesign } from '../lib/design';
 import { local, t, tr } from '../lib/i18n';
 import { plain, Rich } from '../lib/rich';
+import { store } from '../lib/store';
 import type { Album, Attachment, CollegeEvent, News, Notice, Routine, Teacher } from '../lib/types';
-import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, sizeText, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS, keyOf, useItem } from '../lib/util';
+import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, noteMissing, phase, sizeText, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS, keyOf, useItem } from '../lib/util';
 import { fileName, openFile, saveBlob } from '../lib/files';
 import { videoSource } from '../lib/video';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
@@ -382,4 +384,22 @@ export function Principal() {
   return <PageFrame title={t('অধ্যক্ষের বাণী')}><article className="prose">{s.principalPhoto && <img className="side" src={s.principalPhoto} alt={local(s, 'principalName')} />}<p>{local(s, 'principalMessage')}</p><p><b>{local(s, 'principalName')}</b>{'\n'}{t('অধ্যক্ষ,')}{' '}{local(s, 'name')}</p></article></PageFrame>;
 }
 export const Contact = () => <PageFrame title={t('যোগাযোগ')}><div className="box"><ContactLines /></div></PageFrame>;
-export const NotFound = () => <PageFrame title={t('পাতাটি পাওয়া যায়নি')}><p>{t('ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি সরানো হয়েছে।')}</p><p><Link className="btn" to="/">{t('হোমে ফিরে যান')}</Link></p></PageFrame>;
+/** Leads on when the address is known to have moved; otherwise says so and counts it for the admins. */
+export function NotFound() {
+  const { pathname } = useLocation(), go = useNavigate();
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    let here = true;
+    setSure(false);
+    const key = addressKey(pathname);
+    (key ? store.get('redirects', key) : Promise.resolve(null)).catch(() => null).then((moved) => {
+      if (!here) return;
+      if (moved && addressKey(moved.to) !== key) { if (/^\/(?!\/)/.test(moved.to)) go(moved.to, { replace: true }); else if (/^https:\/\//.test(moved.to)) window.location.replace(moved.to); return; }
+      setSure(true);
+      if (key) noteMissing(key, pathname);
+    });
+    return () => { here = false; };
+  }, [pathname]);
+  if (!sure) return <Loading />;
+  return <PageFrame title={t('পাতাটি পাওয়া যায়নি')}><p>{t('ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি সরানো হয়েছে।')}</p><p><Link className="btn" to="/">{t('হোমে ফিরে যান')}</Link></p></PageFrame>;
+}

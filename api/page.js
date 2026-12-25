@@ -1,6 +1,6 @@
 // Sends the same page as always, but with the title, description and picture of what was asked for:
 // Facebook, WhatsApp and Google read those before any script runs.
-import { all, asked, choices, find, fullTitle, HOME_TEXT, isHidden, isPublic, ITEMS, NAME, one, picture, SECTIONS, siteOf, summary, today, validId, xml } from './_site.js';
+import { addressKey, all, asked, choices, find, fullTitle, HOME_TEXT, isHidden, isPublic, ITEMS, NAME, one, picture, SECTIONS, siteOf, summary, today, validId, xml } from './_site.js';
 
 let shell;
 async function getShell(request) {
@@ -61,14 +61,27 @@ async function describe(col, id, site) {
   return { title, full: fullTitle(title, seo, name), text, image, type: kind.type, date: kind.type === 'article' ? d.date : '', path: `/${col}/${id}`, url: own.canonical || url,
     seo, name, hidden: hidden || own.hide, square: col === 'teacher', graph, trail: [...(parent ? [[SECTIONS[parent][0], parent]] : []), [label, `${col}/${d.slug || d.id}`]] };
 }
+/** Where an address that no longer exists should lead, if an admin or a changed address said so. */
+async function forward(path, here) {
+  if (/^\/?index\.html?$/.test(path)) return '/';
+  const key = addressKey(path);
+  const to = key && (await one('redirects', encodeURIComponent(key), ['to']).catch(() => null))?.to;
+  if (!to || !/^(\/(?!\/)|https:\/\/)/.test(to) || addressKey(to) === key || !URL.canParse(to, here)) return '';
+  const next = new URL(to, here); // Written the way a header needs it, Bangla letters included.
+  return to.startsWith('/') ? next.pathname + next.search + next.hash : next.href;
+}
 export async function GET(request) {
-  const { col, id } = asked(request);
+  const { col, id, path } = asked(request);
   const site = siteOf(request);
   // Without an answer from the database the page still opens, only with the general preview.
   const [html, found] = await Promise.all([getShell(request), describe(col, id, site).catch(() => undefined)]);
   const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
   if (!html) return new Response('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><p>পাতাটি আসছে, একটু অপেক্ষা করুন…</p>', { status: 503, headers: { ...headers, 'retry-after': '3' } });
   if (found === undefined) return new Response(html, { headers });
+  if (!found) {
+    const to = await forward(path, request.url);
+    if (to) return new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=0, s-maxage=300' } });
+  }
   if (!found) return new Response(html.replace('</head>', '<meta name="robots" content="noindex" /></head>'), { status: 404, headers });
 
   const { seo } = found;

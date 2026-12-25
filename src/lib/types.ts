@@ -43,6 +43,10 @@ export type Slide = Doc & { title: string; titleEn?: string; image: string; phot
 export type FullPhoto = Doc & { image: string };
 /** One finished page of an approved notice. Never redrawn, so a later principal's name cannot appear on it. */
 export type LetterPage = Doc & { image: string };
+/** An address that moved. The id is the old one, as `addressKey` writes it. */
+export type Redirect = Doc & { from: string; to: string; /** Made by itself when an address was changed. */ auto?: boolean };
+/** An address visitors asked for that does not exist. */
+export type MissingPage = Doc & { path: string; hits: number; last: string };
 /** The last reference number given in a year; the document id is the year. */
 export type Counter = Doc & { last: number };
 /** Readable by owners only: a public signature could be put on forged papers. */
@@ -81,7 +85,7 @@ export type Settings = Doc & {
 /** Kept beside the college's details, as `settings/seo`. Read by the functions in api/. */
 export type SeoLook = { sep?: string; short?: string; bare?: boolean; homeTitle?: string; homeText?: string; sections?: Record<string, { title: string; text: string }>;
   /** Kinds of pages search engines are asked to leave out. */
-  hide?: string[]; closed?: boolean; noAi?: boolean; google?: string; bing?: string;
+  hide?: string[]; closed?: boolean; noAi?: boolean; google?: string; bing?: string; noPing?: boolean;
   /** Picture for shared links without one of their own; `shareAt` changes with it so old copies are not reused. */
   image?: string; shareAt?: number };
 
@@ -98,7 +102,7 @@ export type Collections = {
   admins: AdminUser; activity: Activity;
   settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo; albums: Album; videoAlbums: VideoAlbum; videos: Video; events: CollegeEvent; slides: Slide; drafts: Draft; contacts: Contact;
   routines: Routine; students: Student; results: Result; attendance: Attendance; fees: Fee;
-  photos: FullPhoto; letters: LetterPage; counters: Counter; private: Private; admissions: Admission; admissionStatus: AdmissionStatus;
+  photos: FullPhoto; letters: LetterPage; counters: Counter; redirects: Redirect; missing: MissingPage; private: Private; admissions: Admission; admissionStatus: AdmissionStatus;
 };
 export type Col = keyof Collections;
 export type Session = { uid: string; role: 'admin' | 'student' };

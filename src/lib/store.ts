@@ -14,6 +14,8 @@ export interface Store {
   save<C extends Col>(col: C, data: Omit<Collections[C], 'id'>, id?: string): Promise<string>;
   /** Adds one to the view count of a notice or news item. */
   countView(col: 'notices' | 'news', id: string): Promise<void>;
+  /** Counts a visit to an address that does not exist. */
+  noteMissing(id: string, path: string, day: string): Promise<void>;
   /** The next reference number of a year. Two admins publishing together never get the same one. */
   nextNumber(year: string): Promise<number>;
   remove(col: Col, id: string): Promise<void>;

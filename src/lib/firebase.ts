@@ -65,6 +65,11 @@ export const firebaseStore: Store = {
     return (await addDoc(collection(db, col), data)).id;
   },
   countView: (col, id) => updateDoc(doc(db, col, id), { views: increment(1) }),
+  async noteMissing(id, path, day) {
+    const ref = doc(db, 'missing', id);
+    // Visitors may not read the list, so the first visit shows itself by the count having nothing to add to.
+    try { await updateDoc(ref, { hits: increment(1), last: day }); } catch { await setDoc(ref, { path, hits: 1, last: day }); }
+  },
   nextNumber: (year) => runTransaction(db, async (tx) => {
     const ref = doc(db, 'counters', year);
     const last = ((await tx.get(ref)).data()?.last ?? 0) + 1;

@@ -13,12 +13,14 @@ const DATA = {
     secret: { title: 'লুকানো', body: 'কথা', date: '2020-01-01', seo: { hide: true } },
     drawn: { title: 'আঁকা', body: '', date: '2020-01-01', poster: 'data:image/svg+xml,<svg/>' },
   },
+  redirects: { 'old-page': { to: '/admission' }, 'notices~gone': { to: '/notices/my-notice' }, 'পুরোনো': { to: '/page/ইতিহাস?a=%26' }, out: { to: 'https://example.com/x' }, bad: { to: '//evil.example' }, loop: { to: '/loop' } },
   pages: { history: { title: 'ইতিহাস', body: 'কথা $& কথা' } }, albums: { empty: { title: 'খালি', date: '2020-01-01', count: 0 } },
 };
 const wrap = (v) => (typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(wrap) } } : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v });
 const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, wrap(v)]));
 const doc = (col, id) => ({ name: `x/${col}/${id}`, fields: fields(DATA[col][id]) });
-let down = false, server, site, page, picture, sitemap;
+let down = false, server, site, page, picture, sitemap, ping;
+const told = [];
 before(async () => {
   server = createServer(async (q, r) => {
     const { pathname } = new URL(q.url, 'http://x');
@@ -30,7 +32,8 @@ before(async () => {
       const hit = Object.keys(DATA[from[0].collectionId] ?? {}).find((x) => DATA[from[0].collectionId][x].slug === want);
       return r.end(JSON.stringify([hit ? { document: doc(from[0].collectionId, hit) } : { readTime: 'x' }]));
     }
-    const [col, id] = pathname.split('/documents/')[1].split('/');
+    if (pathname === '/indexnow') { let b = ''; for await (const c of q) b += c; told.push(JSON.parse(b)); r.statusCode = 202; return r.end(); }
+    const [col, id] = decodeURIComponent(pathname.split('/documents/')[1]).split('/');
     if (down) { r.statusCode = 500; return r.end(); }
     if (id && !DATA[col]?.[id]) { r.statusCode = 404; return r.end(); }
     r.end(JSON.stringify(id ? doc(col, id) : { documents: Object.keys(DATA[col] ?? {}).map((x) => doc(col, x)) }));
@@ -38,7 +41,8 @@ before(async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   site = `http://127.0.0.1:${server.address().port}`;
   process.env.FIRESTORE_URL = site;
-  [page, picture, sitemap] = await Promise.all(['page', 'picture', 'sitemap'].map((f) => import(`../api/${f}.js`)));
+  process.env.INDEXNOW_URL = `${site}/indexnow`;
+  [page, picture, sitemap, ping] = await Promise.all(['page', 'picture', 'sitemap', 'ping'].map((f) => import(`../api/${f}.js`)));
 });
 after(() => server.close());
 const open = async (fn, path) => { const r = await fn.GET(new Request(site + path)); return { status: r.status, cache: r.headers.get('cache-control'), type: r.headers.get('content-type'), text: await r.text() }; };
@@ -104,4 +108,38 @@ test('without the database the page still opens and nothing is remembered', asyn
   const r = await open(page, '/notices/a'), s = await open(sitemap, '/sitemap.xml');
   down = false;
   assert.deepEqual([r.status, r.cache, s.status, s.cache], [200, 'no-store', 503, 'no-store']);
+});
+
+test('an old address leads on, a wrong one stays 404', async () => {
+  const go = async (path) => { const r = await page.GET(new Request(site + path)); return [r.status, r.headers.get('location')]; };
+  assert.deepEqual(await go('/old-page'), [301, '/admission']);
+  assert.deepEqual(await go('/api/page?path=/old-page/'), [301, '/admission']);
+  assert.deepEqual(await go('/notices/gone'), [301, '/notices/my-notice']);
+  assert.deepEqual(await go('/api/page?col=notices&id=gone'), [301, '/notices/my-notice']);
+  assert.deepEqual(await go('/পুরোনো'), [301, `/page/${encodeURIComponent('ইতিহাস')}?a=%26`]);
+  assert.deepEqual(await go('/out'), [301, 'https://example.com/x']);
+  assert.deepEqual(await go('/index.html'), [301, '/']);
+  for (const path of ['/bad', '/loop', '/nothing', '/a/b/c', '/%E0%A4', '/__x__']) assert.deepEqual(await go(path), [404, null], path);
+});
+test('only public items are announced, once', async () => {
+  const send = async (q) => { const r = await ping.POST(new Request(`${site}/api/ping?${q}`, { method: 'POST' })); return `${r.status} ${await r.text()}`; };
+  assert.equal(await send('col=notices&id=named'), '200 indexnow 202');
+  assert.equal(await send('col=notices&id=named'), '200 already told');
+  assert.equal(await send('col=notices&id=later'), '404 not public');
+  assert.equal(await send('col=notices&id=secret'), '200 kept quiet');
+  assert.equal(await send('col=students&id=a'), '400 bad address');
+  assert.equal(told.length, 1);
+  assert.deepEqual(told[0].urlList, [`${site}/notices/my-notice`]);
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync(new URL(`../public/${told[0].key}.txt`, import.meta.url), 'utf8'), told[0].key);
+});
+test('llms.txt follows the choice about AI', async () => {
+  assert.equal((await open(sitemap, '/llms.txt')).status, 404);
+  const now = Date.now;
+  DATA.settings.seo.noAi = false; Date.now = () => now() + 120_000;
+  try {
+    const r = await open(sitemap, '/api/sitemap?llms=1');
+    assert.equal(r.status, 200);
+    assert.ok(r.text.startsWith('# আমাদের কলেজ') && r.text.includes('/notices/my-notice)') && !r.text.includes('/later') && !r.text.includes('লুকানো') && !r.text.includes('/videos)'));
+  } finally { Date.now = now; DATA.settings.seo.noAi = true; await new Promise((r) => setTimeout(r, 5)); }
 });

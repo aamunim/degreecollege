@@ -10,6 +10,7 @@ import { byOrder, dialable, en, fmtDate, num, refresh, shrinkImage, today, useLi
 import { explain, Form, shrinkFull, studentNames, useStudents, type Row } from './Form';
 import { dropPages, memoFailed, newMemo, PadDrawer, PadFile, reworded } from './Pad';
 import { ask, downloadCsv, Drawer, Empty, Failed, I, isOwner, log, Skeleton, toast, useMe, usePager } from './kit';
+import { announce, moved } from './links';
 import type { Field, Schema } from './schema';
 
 type Names = Record<string, string>;
@@ -164,9 +165,11 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       if (staff) await saveStaff(data, id);
       else {
         const saved = await store.save(draft ? 'drafts' : schema.col, { ...data, ...(draft && { col: schema.col }) } as never, id);
+        if (!draft) announce(schema.col, saved, String(data.date ?? ''));
         // An owner can approve straight away.
         if (notices && !draft && data.pad && (!id || unsign) && isOwner(me)) setOnPad(saved);
       }
+      if (id && !draft && schema.view && (row!.slug ?? '') !== (data.slug ?? '')) await moved(schema.view({ ...row, slug: '' }), String(row!.slug ?? ''), String(data.slug ?? '')).catch(() => setTimeout(() => toast('পুরোনো ঠিকানা থেকে নতুনটিতে পাঠানোর নিয়ম বসানো যায়নি। Firebase-এ নতুন Rules বসানো আছে কি না দেখুন।', false)));
       uploaded.current.clear();
       if (isDraft(row) && !draft) await store.remove('drafts', row!.id);
       for (const f of schema.fields.filter((x) => x.only && data[x.key] && !draft)) await clearOthers(f, id);
