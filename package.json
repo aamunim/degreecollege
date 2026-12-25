@@ -1,0 +1,31 @@
+{
+  "name": "degreecollege",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-college \"node --test tests/rules.test.mjs\"",
+    "deploy": "npm run build && firebase deploy --only hosting,firestore",
+    "mockup": "node scripts/mockup.mjs"
+  },
+  "dependencies": {
+    "@fontsource/hind-siliguri": "^5.3.1",
+    "@fontsource/tiro-bangla": "^5.3.1",
+    "firebase": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "firebase-tools": "^14.27.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

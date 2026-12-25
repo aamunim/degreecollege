@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useState } from 'react';
+import { activeLang, tr } from './i18n';
+import { defaultSettings } from './seed';
+import { store, type Filter } from './store';
+import type { Col, Collections, Session } from './types';
+
+const BN = '০১২৩৪৫৬৭৮৯';
+/** Digits in the visitor's language. */
+export const num = (v: string | number) => activeLang() === 'en' ? String(v) : String(v).replace(/\d/g, (d) => BN[+d]);
+/** People type Bangla digits; phone numbers, rolls and GPAs are stored in English ones. */
+export const en = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d))).trim();
+
+const MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const dateParts = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return { day: d ? num(+d) : '', month: (activeLang() === 'en' ? MONTHS_EN : MONTHS)[+m - 1] ?? '', year: num(y) };
+};
+export const fmtDate = (iso: string) => {
+  const { day, month, year } = dateParts(iso);
+  return `${day} ${month} ${year}`.trim();
+};
+const WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+export const weekday = () => tr(WEEKDAYS[new Date().getDay()]);
+export const today = () => new Date().toLocaleDateString('en-CA');
+export const isNew = (iso: string) => {
+  const age = Date.now() - new Date(iso).getTime();
+  return age >= 0 && age < 7 * 864e5;
+};
+export const byDate = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
+export const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
+export const STATUS = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', rejected: 'বাতিল' };
+
+const cache = new Map<string, Promise<unknown>>();
+export const clearCache = () => cache.clear();
+
+function useCached<T>(key: string, load: () => Promise<T>) {
+  const [state, setState] = useState<{ key: string; data?: T; error?: boolean }>({ key });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    if (!cache.has(key)) cache.set(key, load());
+    (cache.get(key) as Promise<T>).then(
+      (data) => live && setState({ key, data }),
+      () => {
+        cache.delete(key);
+        if (live) setState({ key, error: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, tick]);
+  const reload = useCallback(() => {
+    clearCache();
+    setTick((t) => t + 1);
+  }, []);
+  const current = state.key === key ? state : { data: undefined, error: undefined };
+  return { data: current.data, error: current.error, reload };
+}
+export const useList = <C extends Col>(col: C, filter?: Filter) =>
+  useCached<Collections[C][]>(`${col}/${JSON.stringify(filter ?? {})}`, () => store.list(col, filter));
+export const useDoc = <C extends Col>(col: C, id: string) =>
+  useCached<Collections[C] | null>(`${col}//${id}`, () => store.get(col, id));
+export const useSettings = () => ({ ...defaultSettings, ...useDoc('settings', 'site').data });
+
+export function useSession() {
+  const [session, setSession] = useState<Session | null | undefined>();
+  useEffect(() => store.onSession((s) => { clearCache(); setSession(s); }), []);
+  return session;
+}
+
+/** Counts a notice once per browser session, then lets lists fetch the new number. */
+const seen = new Set<string>();
+export async function countView(id: string) {
+  const key = `seen-${id}`;
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    if (seen.has(id)) return false; // storage blocked: remember until reload
+  }
+  seen.add(id);
+  await store.countView(id);
+  for (const k of cache.keys()) if (k.startsWith('notices/')) cache.delete(k);
+  return true;
+}
+
+/**
+ * Full-size photos sit in their own collection so lists only download thumbnails.
+ * A photo document never changes (a new upload gets a new id), so the browser keeps a copy.
+ */
+async function fullPhoto(id: string) {
+  const key = `/__photo/${id}`;
+  const saved = 'caches' in window ? await caches.open('photos').catch(() => null) : null;
+  const hit = await saved?.match(key);
+  if (hit) return hit.text();
+  const image = (await store.get('photos', id))?.image ?? '';
+  if (image) await saved?.put(key, new Response(image)).catch(() => {});
+  return image;
+}
+/** The full photo once loaded, its thumbnail until then. */
+export const useFullPhoto = (p?: { photoId: string; image: string }) =>
+  useCached(`photo/${p?.photoId ?? ''}`, async () => (p?.photoId ? fullPhoto(p.photoId) : '')).data || p?.image;
+
+/** Photos are stored inside Firestore documents (max 1 MB), so shrink them first. */
+export async function shrinkImage(file: File, side: number, maxChars: number) {
+  const img = await createImageBitmap(file);
+  let scale = Math.min(1, side / Math.max(img.width, img.height));
+  for (;;) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL('image/jpeg', 0.78);
+    if (url.length <= maxChars) return url;
+    scale *= 0.8;
+  }
+}
+
+/** A phone number we can really dial, or '' for blanks and placeholders like 01XXXXXXXXX. */
+export const dialable = (raw = '') => {
+  const plain = en(raw).replace(/[\s()-]/g, '');
+  return /^\+?\d{6,15}$/.test(plain) ? plain : '';
+};
+/** WhatsApp links need the country code without a plus. */
+export const whatsappLink = (raw = '') => {
+  const plain = dialable(raw).replace(/^\+/, '').replace(/^00/, '');
+  return plain && `https://wa.me/${plain.startsWith('0') ? `88${plain}` : plain}`;
+};

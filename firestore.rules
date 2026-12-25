@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Admins are added by hand in the Firebase console: admins/{uid}.
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
+    }
+    function owns(d) { return request.auth != null && d.studentUid == request.auth.uid; }
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Public website content
+    match /{col}/{id} {
+      allow read: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'];
+      allow write: if col in ['settings', 'notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'slides', 'photos', 'routines'] && isAdmin();
+    }
+
+    // Any visitor may add exactly one to a notice's view count, and change nothing else.
+    match /notices/{id} {
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.get('views', 0) + 1;
+    }
+
+    match /students/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if isAdmin();
+    }
+
+    match /{col}/{id} {
+      allow read: if col in ['results', 'attendance', 'fees'] && (isAdmin() || owns(resource.data));
+      allow write: if col in ['results', 'attendance', 'fees'] && isAdmin();
+    }
+
+    // Anyone can apply. The full application is readable by admins only.
+    match /admissions/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if id.size() == 10
+        && request.resource.data.keys().hasOnly(['name', 'father', 'mother', 'birthDate', 'phone', 'address', 'program', 'group', 'sscRoll', 'sscBoard', 'sscYear', 'sscGpa', 'photo', 'status', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && text(request.resource.data.name, 100)
+        && text(request.resource.data.father, 100)
+        && text(request.resource.data.mother, 100)
+        && text(request.resource.data.birthDate, 10)
+        && request.resource.data.phone.matches('^01[3-9][0-9]{8}$')
+        && text(request.resource.data.address, 300)
+        && text(request.resource.data.program, 60)
+        && request.resource.data.group is string && request.resource.data.group.size() <= 60
+        && text(request.resource.data.sscRoll, 20)
+        && text(request.resource.data.sscBoard, 40)
+        && text(request.resource.data.sscYear, 4)
+        && text(request.resource.data.sscGpa, 5)
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 200000
+        && text(request.resource.data.createdAt, 40)
+        && existsAfter(/databases/$(db)/documents/admissionStatus/$(id));
+    }
+
+    // Status only, no personal data; looked up with the 10-character tracking code.
+    match /admissionStatus/{id} {
+      allow get: if true;
+      allow list, update, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['status'])
+        && request.resource.data.status == 'pending'
+        && existsAfter(/databases/$(db)/documents/admissions/$(id));
+    }
+  }
+}
