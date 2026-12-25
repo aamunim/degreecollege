@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -74,7 +75,7 @@ fun Root(app: App, start: String = "home") {
             Triple("home", t("হোম", "Home"), Icons.Rounded.Home to Icons.Outlined.Home), Triple("notices", t("নোটিশ", "Notices"), Icons.Rounded.Campaign to Icons.Outlined.Campaign), Triple("routine", t("রুটিন", "Routine"), Icons.Rounded.CalendarMonth to Icons.Outlined.CalendarMonth),
             Triple("mine", t("আমার", "My page"), Icons.Rounded.Person to Icons.Outlined.Person), Triple("more", t("আরও", "More"), Icons.Rounded.Menu to Icons.Outlined.Menu),
         )
-        Scaffold(contentWindowInsets = WindowInsets(0), bottomBar = {
+        Scaffold(contentWindowInsets = WindowInsets.navigationBars, bottomBar = {
             if (tabs.any { it.first == at }) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 tabs.forEach { (route, label, icons) -> NavigationBarItem(at == route, { ui.tab(route) }, label = { Text(label, maxLines = 1) }, icon = {
                     BadgedBox({ if (route == "notices" && unread > 0) Badge { Text(num(unread)) } }) { Icon(if (at == route) icons.first else icons.second, null) }
