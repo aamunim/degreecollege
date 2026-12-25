@@ -1,7 +1,8 @@
 export type Status = 'pending' | 'approved' | 'rejected';
 type Doc = { id: string };
 
-export type Attachment = { name: string; url: string };
+/** Either a link, or a file kept with the site: then `ids` are its pieces in `photos` and `url` is empty. */
+export type Attachment = { name: string; url: string; ids?: string[]; kind?: 'pdf' | 'image'; size?: number };
 
 export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string;
   /** Last day it is current; afterwards it moves to the archive. A future `date` keeps it off the site until then. */

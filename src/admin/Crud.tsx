@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { store } from '../lib/store';
 import type { Col, Notice, Student } from '../lib/types';
+import { keepFile } from '../lib/files';
 import { videoSource } from '../lib/video';
 import { GoogleButton } from './google';
-import type { Extra } from './Media';
+import type { Attaching, Extra } from './Media';
 import { byOrder, dialable, en, fmtDate, num, refresh, shrinkImage, today, useList } from '../lib/util';
 import { explain, Form, shrinkFull, studentNames, useStudents, type Row } from './Form';
-import { dropPages, memoFailed, newMemo, PadDrawer, reworded } from './Pad';
-import { ask, downloadCsv, Drawer, Empty, Failed, I, log, Skeleton, toast, useMe, usePager } from './kit';
+import { dropPages, memoFailed, newMemo, PadDrawer, PadFile, reworded } from './Pad';
+import { ask, downloadCsv, Drawer, Empty, Failed, I, isOwner, log, Skeleton, toast, useMe, usePager } from './kit';
 import type { Field, Schema } from './schema';
 
 type Names = Record<string, string>;
@@ -22,7 +23,7 @@ function show(f: Field, value: unknown, names: Names): string {
   if (f.type === 'student') return names[String(value)] ?? 'মুছে ফেলা শিক্ষার্থী';
   if (f.type === 'ref') return names[String(value)] ?? 'অ্যালবাম ছাড়া';
   if (f.type === 'photos') return num(((value as string[]) ?? []).length);
-  if (f.type === 'attachments') return ((value as { url: string }[]) ?? []).map((a) => a.url).join(' ');
+  if (f.type === 'attachments') return ((value as { url: string }[]) ?? []).map((a) => a.url || (a as Attaching).name).join(' ');
   if (f.type === 'subjects') return ((value as { name: string; marks: number; grade: string }[]) ?? []).map((s) => `${s.name} ${s.marks} (${s.grade})`).join('; ');
   return f.options?.[String(value)] ?? (f.type === 'number' ? num(Number(value)) : String(value || '-'));
 }
@@ -30,6 +31,7 @@ type Editing = { row?: Row; initial?: Record<string, unknown> };
 
 /** The parts of a row that only this panel knows. */
 const isDraft = (r?: Row) => Boolean(r?._draft);
+const pieces = (files: unknown) => ((files as Attaching[]) ?? []).flatMap((a) => a.ids ?? []);
 const signedBy = (r: Row) => Boolean((r.signed as string[] | undefined)?.length);
 const unsigned = () => toast('লেখা বদলানোয় নোটিশের আগের অনুমোদন বাতিল হয়েছে। প্যাড খুলে আবার অনুমোদন দিন।', false);
 
@@ -49,6 +51,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
   const [sheet, setSheet] = useState(false);
   const [onPad, setOnPad] = useState('');
   /** A reference number already taken for a notice whose saving failed, so trying again does not skip one. */
+  const uploaded = useRef(new Map<string, string[]>());
   const spare = useRef<{ year: string; memo: string } | null>(null);
   const [search, setSearch] = useState('');
   const [facet, setFacet] = useState('');
@@ -125,6 +128,17 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
         stale.push(...((row?.[f.key] as string[]) ?? []).filter((id) => !ids.includes(id)));
         data[f.key] = ids;
       }
+      for (const f of schema.fields.filter((x) => x.type === 'attachments')) {
+        const list: Attaching[] = [];
+        for (const { data: file, ...a } of data[f.key] as Attaching[]) {
+          // Remembered, so that trying again after a failure does not store the file twice.
+          if (file && !uploaded.current.has(file)) uploaded.current.set(file, await keepFile(file));
+          list.push(file ? { ...a, ids: uploaded.current.get(file)! } : a);
+        }
+        const kept = list.flatMap((a) => a.ids ?? []);
+        stale.push(...pieces(row?.[f.key]).filter((id) => !kept.includes(id)));
+        data[f.key] = list;
+      }
       // Attachments replaced the older single link.
       if (row?.url && data.files) data.url = '';
       const id = row && isDraft(row) === draft ? row.id : undefined;
@@ -139,7 +153,12 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
         }
       }
       if (staff) await saveStaff(data, id);
-      else await store.save(draft ? 'drafts' : schema.col, { ...data, ...(draft && { col: schema.col }) } as never, id);
+      else {
+        const saved = await store.save(draft ? 'drafts' : schema.col, { ...data, ...(draft && { col: schema.col }) } as never, id);
+        // An owner can approve straight away.
+        if (notices && !draft && data.pad && (!id || unsign) && isOwner(me)) setOnPad(saved);
+      }
+      uploaded.current.clear();
       if (isDraft(row) && !draft) await store.remove('drafts', row!.id);
       for (const f of schema.fields.filter((x) => x.only && data[x.key] && !draft)) await clearOthers(f, id);
       await store.removeMany('photos', stale).catch(() => {});
@@ -168,7 +187,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       for (const col of [schema.col, 'drafts'] as const) { const ids = list.filter((r) => home(r) === col).map((r) => r.id); if (ids.length) await store.removeMany(col, ids); }
       if (staff) await store.removeMany('contacts', list.map((r) => r.id));
       if (notices) await dropPages(list.flatMap((r) => (r.signed as string[]) ?? []));
-      await store.removeMany('photos', list.flatMap((r) => [r.photoId, r.mobileId, ...((r.photoIds as string[]) ?? [])]).filter(Boolean).map(String)).catch(() => {});
+      await store.removeMany('photos', list.flatMap((r) => [r.photoId, r.mobileId, ...pieces(r.files), ...((r.photoIds as string[]) ?? [])]).filter(Boolean).map(String)).catch(() => {});
       log(me, 'remove', `${schema.one}: ${many ? `${num(list.length)}টি` : label(list[0])}`);
       toast('মুছে ফেলা হয়েছে।');
     } catch (err) { toast(explain(err).replace('সংরক্ষণ', 'মোছা'), false); }
@@ -231,7 +250,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
     {staff && r.kind === 'teacher' && <button className="icon-btn" aria-label="অবসরপ্রাপ্ত করুন" title="অবসরপ্রাপ্ত করুন" onClick={() => retire(r)}><I n="clock" size={18} /></button>}
     {notices && !isDraft(r) && <button className="icon-btn" aria-label="কলেজের প্যাড" title="কলেজের প্যাড" onClick={() => setOnPad(r.id)}><I n="print" size={18} /></button>}
     {schema.view && (!schema.drafts || phaseOf(r)![0] === 'প্রকাশিত' || phaseOf(r)![0] === 'আর্কাইভ') && <Link className="icon-btn" aria-label="ওয়েবসাইটে দেখুন" title="ওয়েবসাইটে দেখুন" to={schema.view(r)}><I n="site" size={18} /></Link>}
-    {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, featured: false } })}><I n="copy" size={18} /></button>}
+    {schema.col !== 'students' && !schema.cards && <button className="icon-btn" aria-label="কপি করে নতুন" title="কপি করে নতুন" onClick={() => setEditing({ initial: { ...r, poster: undefined, photoIds: undefined, featured: false, ...(Array.isArray(r.files) && { files: (r.files as Attaching[]).filter((a) => !a.kind) }) } })}><I n="copy" size={18} /></button>}
     <button className="icon-btn" aria-label="সম্পাদনা" title="সম্পাদনা" onClick={() => setEditing({ row: r })}><I n="edit" size={18} /></button>
     <button className="icon-btn danger" aria-label="মুছুন" title="মুছুন" onClick={() => remove([r])}><I n="trash" size={18} /></button>
   </div>;
@@ -279,7 +298,7 @@ export function Crud({ schema, extra, preview }: { schema: Schema; extra?: React
       {pager}
 
       {editing && <Drawer title={editing.row ? `${schema.one} সম্পাদনা` : `নতুন ${schema.one}`} close={close}>
-        <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
+        <Form fields={schema.fields} row={editing.row} initial={editing.initial} passwordHint={schema.col === 'students' && !editing.row ? 'শিক্ষার্থীকে জানিয়ে দিন।' : undefined} save={save} draft={schema.drafts && (!editing.row || isDraft(editing.row))} preview={preview} made={notices ? (read, ticked) => ticked('pad') && <PadFile read={read} /> : undefined} cancel={close} onDirty={() => { dirty.current = true; }} /></Drawer>}
       {viewing && <StudentFile student={viewing as unknown as Student} close={() => setViewing(null)} />}
       {onPad && all?.some((r) => r.id === onPad) && <PadDrawer notice={(q.data as Notice[]).find((r) => r.id === onPad)!} close={() => setOnPad('')} />}
       {sheet && <AttendanceSheet close={() => setSheet(false)} />}

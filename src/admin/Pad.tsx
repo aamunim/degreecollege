@@ -37,9 +37,11 @@ export function PadDrawer({ notice: n, close }: { notice: Notice; close: () => v
     letterOf(n).then((p) => { if (live) setPages(p); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [n, tries]);
+  const [error, setError] = useState('');
   const act = async (work: () => Promise<string | void>) => {
-    setBusy(true);
-    try { const done = await work(); if (done) toast(done); } catch (err) { toast(explain(err), false); }
+    setBusy(true); setError('');
+    // The drawer covers the toasts, so a failure is also said here.
+    try { const done = await work(); if (done) toast(done); } catch (err) { setError(explain(err)); toast(explain(err), false); }
     setBusy(false);
   };
   const change = async (part: Partial<Notice>, text: string) => { await store.save('notices', part as never, n.id); log(me, 'edit', `${text}: ${n.title}`); refresh('notices'); };
@@ -71,11 +73,25 @@ export function PadDrawer({ notice: n, close }: { notice: Notice; close: () => v
       {owner && (signed ? <button className="btn plain" disabled={busy} onClick={withdraw}>অনুমোদন তুলে নিন</button>
         : secret.data?.signature ? <button className="btn gold" disabled={busy || !pages} onClick={approve}><I n="check" size={18} /> {busy ? 'অপেক্ষা করুন…' : 'অনুমোদন দিন'}</button> : null)}
     </div>
+    {error && <p className="error" role="alert">{error}</p>}
     {owner && !signed && (secret.data === null || (secret.data && !secret.data.signature)) && <p className="hint">অনুমোদন দিতে আগে <Link to="/admin/pad">কলেজের প্যাড</Link> পাতায় অধ্যক্ষের স্বাক্ষর দিন।</p>}
     {!owner && !signed && <p className="hint">স্বাক্ষর ও সিল শুধু প্রধান এডমিন বসাতে পারেন।</p>}
-    {n.pad === false && <p className="hint">এই নোটিশের প্যাড ওয়েবসাইটে দেখানো হচ্ছে না। নোটিশের সম্পাদনায় চালু করা যায়।</p>}
+    {n.pad === false && <p className="hint">এই PDF ওয়েবসাইটে দেখানো হচ্ছে না। নোটিশের সম্পাদনায় "এই লেখা থেকে PDF" টিক দিলে দেখাবে।</p>}
     {failed ? <Failed retry={() => setTries(tries + 1)} text="প্যাডটি তৈরি করা যায়নি।" /> : pages ? <Sheets pages={pages} /> : <Skeleton />}
   </Drawer>;
+}
+/** In the notice form: the PDF that will be made from the text being written. */
+export function PadFile({ read }: { read: () => Record<string, unknown> }) {
+  const [shown, setShown] = useState<{ pages?: string[]; error?: string } | null>(null);
+  const look = async () => {
+    const v = read();
+    if (!String(v.title ?? '').trim() || !String(v.body ?? '').trim()) return setShown({ error: 'আগে শিরোনাম ও বিস্তারিত লিখুন।' });
+    setShown({});
+    try { setShown({ pages: toPages(await drawLetter({ ...v, id: String(v.id ?? 'new'), urgent: v.urgent === 'on', date: String(v.date || today()) } as Notice, await loadSettings())) }); } catch { setShown({ error: 'প্যাডটি তৈরি করা যায়নি। আবার চেষ্টা করুন।' }); }
+  };
+  return <div className="made"><span><I n="page" size={20} /> <span><b>নোটিশ (কলেজের প্যাডে).pdf</b><small>লেখা থেকে নিজেই তৈরি হবে</small></span></span><button type="button" className="btn plain" onClick={look}>দেখে নিন</button>
+    {shown?.error && <p className="error" role="alert">{shown.error}</p>}
+    {shown && !shown.error && <Drawer wide title="প্যাডে যেমন দেখাবে" close={() => setShown(null)}><p className="muted">{!read().memo && 'স্মারক নং প্রকাশ করার সময় বসবে। '}স্বাক্ষর ও সিল বসবে অনুমোদন দিলে।</p>{shown.pages ? <Sheets pages={shown.pages} /> : <Skeleton />}</Drawer>}</div>;
 }
 const Sheets = ({ pages }: { pages: string[] }) => <div className="sheets">{pages.map((p, i) => <img key={i} src={p} alt={`পাতা ${num(i + 1)}`} />)}</div>;
 

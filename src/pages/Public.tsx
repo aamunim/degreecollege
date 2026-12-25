@@ -3,8 +3,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useDesign } from '../lib/design';
 import { local, t, tr } from '../lib/i18n';
 import { plain, Rich } from '../lib/rich';
-import type { Album, CollegeEvent, News, Notice, Routine, Teacher } from '../lib/types';
-import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS } from '../lib/util';
+import type { Album, Attachment, CollegeEvent, News, Notice, Routine, Teacher } from '../lib/types';
+import { num, dateParts, fmtDate, byDate, byOrder, countView, daysUntil, en, isNew, isPublished, phase, sizeText, useDoc, useFullPhoto, useList, useSettings, WEEKDAYS } from '../lib/util';
+import { fileName, openFile, saveBlob } from '../lib/files';
 import { videoSource } from '../lib/video';
 import { Avatar, DateBadge, Each, Icon, Loading, PageFrame, Views } from '../ui';
 import { Cover, VideoCard, Viewer } from '../viewer';
@@ -96,14 +97,6 @@ const embed = (url: string) => {
   const doc = /^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{10,})/.exec(url);
   return doc && `https://docs.google.com/${doc[1]}/d/${doc[2]}/preview`;
 };
-function Attached({ files }: { files: { name: string; url: string }[] }) {
-  const arch = useDesign() === 'arch';
-  const [open, setOpen] = useState('');
-  return <><ul className="attached">{files.map((f, i) => <li key={i}>
-    {arch && embed(f.url) && <button className="btn gold" aria-expanded={open === f.url} onClick={() => setOpen(open === f.url ? '' : f.url)}><Icon name="book" size={18} /> {open === f.url ? t('বন্ধ করুন') : t('এখানেই পড়ুন')}</button>}
-    <a className={arch && embed(f.url) ? 'btn plain' : 'btn'} href={f.url} target="_blank" rel="noreferrer"><Icon name="form" size={18} /> {f.name || t('সংযুক্ত ফাইল দেখুন')}</a></li>)}</ul>
-    {open && <iframe className="paper" src={embed(open) || undefined} title={files.find((f) => f.url === open)?.name || t('সংযুক্ত ফাইল দেখুন')} allow="fullscreen" />}</>;
-}
 /** The notice on the college letterhead. Drawn in the visitor's browser when asked for; an approved one is a finished picture. */
 function Letter({ n }: { n: Notice }) {
   const [pages, setPages] = useState<string[]>();
@@ -120,17 +113,39 @@ function Letter({ n }: { n: Notice }) {
       setState('');
     } catch { setState('failed'); }
   };
-  return <section className="letter"><div className="actions">
+  return <li className="letter"><Icon name="form" size={24} /><span><b>{t('নোটিশ (কলেজের প্যাডে)')}</b><small>{signed ? t('PDF, স্বাক্ষরসহ') : 'PDF'}</small></span><div className="actions">
     <button className="btn" disabled={state === 'busy'} onClick={() => run((tools, p) => tools.savePdf(n, p))}><Icon name="save" size={18} /> {signed ? t('স্বাক্ষরসহ PDF নামান') : t('PDF নামান')}</button>
-    <button className="btn plain" disabled={state === 'busy'} aria-expanded={open} onClick={() => (open ? setOpen(false) : run(() => setOpen(true)))}><Icon name="form" size={18} /> {open ? t('বন্ধ করুন') : t('কলেজের প্যাডে দেখুন')}</button></div>
+    <button className="btn plain" disabled={state === 'busy'} aria-expanded={open} onClick={() => (open ? setOpen(false) : run(() => setOpen(true)))}>{open ? t('বন্ধ করুন') : t('কলেজের প্যাডে দেখুন')}</button></div>
     <p className="muted" role="status">{state === 'busy' ? t('তৈরি হচ্ছে…') : state === 'failed' ? t('প্যাডটি তৈরি করা যায়নি। পাতাটি রিফ্রেশ করে আবার চেষ্টা করুন।') : ''}</p>
-    {open && pages?.map((p, i) => <img key={i} src={p} alt={`${local(n, 'title')} (${num(i + 1)}/${num(pages.length)})`} />)}</section>;
+    {open && pages?.map((p, i) => <img key={i} src={p} alt={`${local(n, 'title')} (${num(i + 1)}/${num(pages.length)})`} />)}</li>;
+}
+/** A file kept with the site, fetched only when wanted. */
+function KeptFile({ f }: { f: Attachment }) {
+  const [src, setSrc] = useState('');
+  const [state, setState] = useState<'' | 'busy' | 'failed'>('');
+  const image = f.kind === 'image', name = f.name || t('সংযুক্ত ফাইল');
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+  const run = async (use: (blob: Blob) => void) => { setState('busy'); try { use(await openFile(f)); setState(''); } catch { setState('failed'); } };
+  return <li><Icon name="form" size={24} /><span><b>{name}</b><small>{image ? t('ছবি') : 'PDF'} · {sizeText(f.size)}</small></span><div className="actions">
+    <button className="btn" disabled={state === 'busy'} onClick={() => run((b) => saveBlob(b, `${fileName(name)}.${image ? 'jpg' : 'pdf'}`))}><Icon name="save" size={18} /> {t('নামান')}</button>
+    {image && <button className="btn plain" disabled={state === 'busy'} aria-expanded={Boolean(src)} onClick={() => (src ? setSrc('') : run((b) => setSrc(URL.createObjectURL(b))))}>{src ? t('বন্ধ করুন') : t('ছবিটি দেখুন')}</button>}</div>
+    <p className="muted" role="status">{state === 'busy' ? t('তৈরি হচ্ছে…') : state === 'failed' ? t('তথ্য আনা যায়নি। একটু পরে আবার চেষ্টা করুন।') : ''}</p>
+    {src && <img src={src} alt={name} />}</li>;
+}
+function LinkedFile({ f }: { f: Attachment }) {
+  const arch = useDesign() === 'arch';
+  const [open, setOpen] = useState(false);
+  const inside = arch && embed(f.url), name = f.name || t('সংযুক্ত ফাইল');
+  return <li><Icon name="form" size={24} /><span><b>{name}</b><small>{new URL(f.url).hostname.replace(/^www\./, '')}</small></span><div className="actions">
+    {inside && <button className="btn gold" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="book" size={18} /> {open ? t('বন্ধ করুন') : t('এখানেই পড়ুন')}</button>}
+    <a className={inside ? 'btn plain' : 'btn'} href={f.url} target="_blank" rel="noreferrer" aria-label={`${t('ফাইলটি খুলুন')}: ${name}`}>{t('ফাইলটি খুলুন')}</a></div>
+    {open && inside && <iframe className="paper" src={inside} title={name} allow="fullscreen" />}</li>;
 }
 export function NoticeView() {
   const { state, data: n, views } = useArticle('notices');
   if (!n) return state;
   const title = local(n, 'title');
-  const files = (n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : []).filter((f) => /^https?:/i.test(f.url));
+  const files = (n.files?.length ? n.files : n.url ? [{ name: '', url: n.url }] : []).filter((f) => f.ids?.length || (/^https?:/i.test(f.url) && URL.canParse(f.url)));
   return <PageFrame title={title}>
     <div className={n.poster ? 'reader' : ''}><article className="prose">
       <p className="muted">{fmtDate(n.date)} · {tr(n.category)} <Views n={views} /></p>
@@ -138,8 +153,9 @@ export function NoticeView() {
       {n.urgent && <p className="urgent-note">{t('এটি একটি জরুরি নোটিশ')}</p>}
       {phase(n.date, n.until) === 'ended' && <p className="muted">{t('এই নোটিশের মেয়াদ শেষ হয়েছে।')}</p>}
       <Rich text={local(n, 'body')} />
-      {files.length > 0 && <Attached files={files} />}
-      {n.pad !== false && <Letter key={`${n.id}${n.signed}`} n={n} />}
+      {(files.length > 0 || n.pad !== false) && <><h2 className="attached-title">{t('সংযুক্ত ফাইল')}</h2><ul className="attached">
+        {n.pad !== false && <Letter key={`${n.id}${n.signed}`} n={n} />}
+        {files.map((f, i) => (f.ids?.length ? <KeptFile key={f.ids[0]} f={f} /> : <LinkedFile key={i} f={f} />))}</ul></>}
     </article>{n.poster && <Poster image={n.poster} photoId={n.photoId} title={title} />}</div>
     <Share title={title} />
     <p><Link className="btn" to="/notices"><Icon name="back" size={18} />{' '}{t('সব দেখুন')}</Link></p>

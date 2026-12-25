@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { Attachment, Student } from '../lib/types';
+import type { Student } from '../lib/types';
 import { byOrder, en, num, shrinkImage, today, useList } from '../lib/util';
 import { GoogleButton } from './google';
 import { I } from './kit';
-import { Attachments, ManyPhotos, type Extra } from './Media';
+import { Attachments, ManyPhotos, type Attaching, type Extra } from './Media';
 import { RichEditor } from './RichEditor';
 import { englishFields, type Field } from './schema';
 
@@ -23,14 +23,15 @@ function Input({ f, value, photo, setPhoto, editing }: { f: Field; value: unknow
   const albums = useList('videoAlbums', f.type === 'ref' ? undefined : null).data ?? [];
   const people = useList('teachers', typeof f.suggest === 'string' ? undefined : null).data ?? [];
   const [error, setError] = useState('');
+  // Held here, so a choice made before the options have finished loading is not lost when they arrive.
+  const [now, setNow] = useState(String(value ?? f.def ?? ''));
   const base = { name: f.key, required: !f.optional };
   let options = f.options;
   if (f.type === 'course' || f.type === 'category') options = Object.fromEntries((f.type === 'category' ? ['সাধারণ', ...courses] : courses).map((c) => [c, c]));
   if (isStudent) options = { ...(f.whole && !editing && Object.fromEntries(courses.map((c) => [`course:${c}`, `পুরো কোর্স: ${c}`]))), ...studentNames(students) };
   if (f.type === 'ref') options = Object.fromEntries(albums.map((a) => [a.id, a.title]));
   if (options) {
-    const now = String(value ?? f.def ?? '');
-    return <select {...base} key={Object.keys(options).join()} defaultValue={now}><option value="" disabled={!f.optional}>{f.type === 'ref' ? 'অ্যালবাম ছাড়া' : 'বাছাই করুন'}</option>{now && !options[now] && f.type !== 'ref' && <option>{now}</option>}{Object.entries(options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+    return <select {...base} value={now} onChange={(e) => setNow(e.target.value)}><option value="" disabled={!f.optional}>{f.type === 'ref' ? 'অ্যালবাম ছাড়া' : 'বাছাই করুন'}</option>{now && !options[now] && f.type !== 'ref' && <option>{now}</option>}{Object.entries(options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   }
   if (f.type === 'check') return <input type="checkbox" name={f.key} defaultChecked={Boolean(value ?? f.def)} />;
   if (f.type === 'rich') return <RichEditor name={f.key} label={f.label} value={String(value ?? '')} />;
@@ -68,6 +69,8 @@ type FormProps = {
   /** Adds a button that keeps the row private. */
   draft?: boolean;
   preview?: (values: Record<string, unknown>) => ReactNode;
+  /** A file made from the form itself, listed first among the attachments. `ticked` says whether a checkbox is on. */
+  made?: (read: () => Record<string, unknown>, ticked: (key: string) => boolean) => ReactNode;
   cancel?: () => void; onDirty?: () => void;
 };
 const FAILURES: [string, string][] = [
@@ -79,7 +82,7 @@ export const explain = (err: unknown) => {
   const code = `${(err as { code?: string }).code ?? ''} ${err}`;
   return FAILURES.find(([k]) => code.includes(k))?.[1] ?? 'সংরক্ষণ হয়নি। আবার চেষ্টা করুন।';
 };
-export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty, draft, preview }: FormProps) {
+export function Form({ fields: own, row, initial, passwordHint, save, cancel, onDirty, draft, preview, made }: FormProps) {
   const start = row ?? initial;
   const english = englishFields(own);
   const fields = [...own, ...english];
@@ -87,10 +90,12 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
   const [fulls, setFulls] = useState<Record<string, string>>({});
   const [extras, setExtras] = useState<Record<string, Extra[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'photos').map((f) => [f.key, ((start?.[f.key] as string[]) ?? []).map((id) => ({ id, key: id }))])));
   // A notice saved before several files were possible has a single link.
-  const [files, setFiles] = useState<Record<string, Attachment[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'attachments').map((f) => [f.key, (start?.[f.key] as Attachment[]) ?? (start?.url ? [{ name: '', url: String(start.url) }] : [])])));
+  const [files, setFiles] = useState<Record<string, Attaching[]>>(() => Object.fromEntries(fields.filter((f) => f.type === 'attachments').map((f) => [f.key, (start?.[f.key] as Attaching[]) ?? (start?.url ? [{ name: '', url: String(start.url) }] : [])])));
   const form = useRef<HTMLFormElement>(null);
   const [live, setLive] = useState<Record<string, unknown>>(start ?? {});
-  const changed = () => { onDirty?.(); if (preview && form.current) setLive(Object.fromEntries(new FormData(form.current))); };
+  const changed = () => { onDirty?.(); if ((preview || made) && form.current) setLive(Object.fromEntries(new FormData(form.current))); };
+  const read = () => ({ ...start, ...Object.fromEntries(new FormData(form.current!)) });
+  const ticked = (key: string) => { const box = form.current?.elements.namedItem(key); return box instanceof HTMLInputElement ? box.checked : Boolean(start?.[key] ?? own.find((f) => f.key === key)?.def); };
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -104,8 +109,8 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
       else if (f.type === 'image') data[f.key] = photos[f.key];
       else if (f.type === 'photos') data[f.key] = extras[f.key];
       else if (f.type === 'attachments') {
-        const list = files[f.key].map((a) => ({ name: a.name.trim(), url: a.url.trim() })).filter((a) => a.name || a.url);
-        if (list.some((a) => !/^https?:\/\/\S+$/.test(a.url))) return setMessage('সংযুক্ত ফাইলের লিংক https:// দিয়ে শুরু হবে।');
+        const list = files[f.key].map((a) => ({ ...a, name: a.name.trim(), url: a.url.trim() })).filter((a) => a.name || a.url || a.kind);
+        if (list.some((a) => !a.kind && !/^https?:\/\/\S+$/.test(a.url))) return setMessage('সংযুক্ত ফাইলের লিংক https:// দিয়ে শুরু হবে।');
         data[f.key] = list;
       }
       else if (f.type === 'number') data[f.key] = Number(raw);
@@ -137,7 +142,7 @@ export function Form({ fields: own, row, initial, passwordHint, save, cancel, on
       <Tag key={f.key} className={`field ${f.wide || (group && f.type !== 'image') || f.type === 'textarea' || f.type === 'subjects' || f.type === 'url' ? 'wide' : ''} ${f.type === 'check' ? 'switch' : ''}`}>
         <span>{f.label}{f.optional && <i> (ঐচ্ছিক)</i>}</span>
         {f.type === 'photos' ? <ManyPhotos value={extras[f.key]} change={(v) => { setExtras((x) => ({ ...x, [f.key]: v })); onDirty?.(); }} />
-          : f.type === 'attachments' ? <Attachments value={files[f.key]} change={(v) => { setFiles((x) => ({ ...x, [f.key]: v })); onDirty?.(); }} />
+          : f.type === 'attachments' ? <Attachments made={made?.(read, ticked)} value={files[f.key]} change={(v) => { setFiles((x) => ({ ...x, [f.key]: v })); onDirty?.(); }} />
             : <Input f={f} value={start?.[f.key]} photo={photos[f.key]} setPhoto={(v, full = '') => { setPhotos((p) => ({ ...p, [f.key]: v })); if (f.full) setFulls((p) => ({ ...p, [f.key]: full })); onDirty?.(); }} editing={Boolean(row)} />}
         {f.hint && <small>{f.hint}</small>}
       </Tag>
