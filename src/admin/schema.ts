@@ -97,7 +97,8 @@ export const schemas: Schema[] = [
     { key: 'date', label: 'প্রকাশের তারিখ', type: 'date', list: true, hint: 'সামনের তারিখ দিলে সেদিন নিজে থেকে প্রকাশ হবে' }, { key: 'until', label: 'মেয়াদ শেষ', type: 'date', optional: true, hint: 'এরপর নোটিশটি আর্কাইভে চলে যাবে' },
     { key: 'pinned', label: 'হোমে সবার উপরে', type: 'check', toggle: true, list: true }, { key: 'urgent', label: 'জরুরি নোটিশ', type: 'check', toggle: true, list: true }, { key: 'body', label: 'বিস্তারিত', type: 'rich', bi: true },
     { key: 'poster', label: 'পোস্টার বা ছবি', type: 'image', size: [440, 35_000], full: true, optional: true },
-    { key: 'files', label: 'সংযুক্ত ফাইল', type: 'attachments', optional: true, hint: 'PDF গুগল ড্রাইভে রেখে "Anyone with the link" করে লিংকটি দিন' }] },
+    { key: 'files', label: 'সংযুক্ত ফাইল', type: 'attachments', optional: true, hint: 'PDF গুগল ড্রাইভে রেখে "Anyone with the link" করে লিংকটি দিন' },
+    { key: 'pad', label: 'কলেজের প্যাডে PDF', type: 'check', def: true, hint: 'লেখা থেকে নিজেই তৈরি হয়, দর্শক নামাতে পারেন' }] },
   { col: 'news', area: 'website', icon: 'news', view: (r) => `/news/${r.id}`, title: 'সংবাদ', one: 'সংবাদ', sort: 'date', desc: true, facet: 'category', drafts: true, phase: dated, fields: [
     { key: 'image', label: 'প্রধান ছবি', type: 'image', size: [800, 100_000], optional: true, hint: cover }, { key: 'title', label: 'শিরোনাম', list: true, bi: true, wide: true },
     { key: 'category', label: 'বিভাগ', optional: true, list: true, suggest: ['একাডেমিক', 'ক্রীড়া', 'সংস্কৃতি', 'অর্জন'] }, { key: 'author', label: 'লেখক', optional: true },

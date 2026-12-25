@@ -69,7 +69,7 @@ function Backup() {
   const [step, setStep] = useState('');
   const run = async () => {
     if (!(await ask({ title: 'সব তথ্য নামাবেন?', text: 'ফাইলটিতে শিক্ষার্থী ও আবেদনকারীদের ব্যক্তিগত তথ্য থাকবে। নিরাপদ জায়গায় রাখুন, কাউকে দেবেন না।', yes: 'নামান' }))) return;
-    const cols = [...schemas.map((s) => s.col), 'gallery', 'albums', 'videoAlbums', 'drafts', 'contacts', 'settings', 'admissions', 'admissionStatus', 'photos', 'admins', 'activity'] as const;
+    const cols = [...schemas.map((s) => s.col), 'gallery', 'albums', 'videoAlbums', 'drafts', 'contacts', 'settings', 'admissions', 'admissionStatus', 'photos', 'letters', 'counters', 'admins', 'activity'] as const;
     const data: Record<string, unknown> = {};
     try {
       for (const [k, col] of cols.entries()) { setStep(`${num(k + 1)}/${num(cols.length)} নামছে…`); data[col] = await store.list(col); }
@@ -78,5 +78,5 @@ function Backup() {
     } catch (err) { toast(explain(err).replace('সংরক্ষণ', 'ব্যাকআপ'), false); }
     setStep('');
   };
-  return <section className="box"><h2>সব তথ্যের ব্যাকআপ</h2><p className="muted note">ওয়েবসাইট, শিক্ষার্থী ও ভর্তির সব তথ্য এবং ছবি একটি ফাইলে নামবে। মাসে একবার নামিয়ে রাখা ভালো। পাসওয়ার্ড এতে থাকে না।</p><button className="btn" disabled={Boolean(step)} onClick={run}><I n="download" size={18} /> {step || 'ব্যাকআপ নামান'}</button></section>;
+  return <section className="box"><h2>সব তথ্যের ব্যাকআপ</h2><p className="muted note">ওয়েবসাইট, শিক্ষার্থী ও ভর্তির সব তথ্য এবং ছবি একটি ফাইলে নামবে। মাসে একবার নামিয়ে রাখা ভালো। পাসওয়ার্ড এবং অধ্যক্ষের স্বাক্ষর ও সিলের আসল ছবি এতে থাকে না।</p><button className="btn" disabled={Boolean(step)} onClick={run}><I n="download" size={18} /> {step || 'ব্যাকআপ নামান'}</button></section>;
 }

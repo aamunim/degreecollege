@@ -40,6 +40,9 @@ export const Rich = ({ text }: { text: string }) => <div className="rich">{block
 /** The words alone, for previews. */
 export const plain = (text: string) => text.split('\n').map((l) => parts(bullet(l) ? item(l) : l).map((p) => p.text).join('')).filter((l) => l.trim()).join(' ');
 
+/** The words with their line breaks, for paper: list lines keep a dot and links are written out. */
+export const onPaper = (text: string) => text.replace(/\r/g, '').split('\n').map((l) => (bullet(l) ? '• ' : '') + parts(bullet(l) ? item(l) : l).map((p) => (p.href && p.href !== p.text ? `${p.text} (${p.href})` : p.text)).join('')).join('\n');
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Stored text as HTML for the editor. Everything is escaped. */
 export function toHtml(text: string) {

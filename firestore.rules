@@ -39,10 +39,37 @@ service cloud.firestore {
       // One photo at a time by its unguessable id, so pictures of unpublished drafts cannot be browsed.
       allow get: if col == 'photos';
       allow write: if col == 'settings' && isOwner();
-      allow write: if col in ['notices', 'news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'albums', 'videos', 'videoAlbums', 'events', 'slides', 'photos', 'routines'] && can('website');
+      allow write: if col in ['news', 'pages', 'files', 'teachers', 'courses', 'gallery', 'albums', 'videos', 'videoAlbums', 'events', 'slides', 'photos', 'routines'] && can('website');
       // Unpublished notices and news, and phone numbers teachers do not want shown.
       allow read, write: if col in ['drafts', 'contacts'] && can('website');
       allow list: if col == 'photos' && can('website');
+    }
+
+    // Only owners approve a notice. An assistant may edit an approved one only by withdrawing the approval.
+    match /notices/{id} {
+      function signed(d) { return d.get('signed', []); }
+      allow delete: if can('website');
+      allow create: if isOwner() || (can('website') && signed(request.resource.data) == []);
+      allow update: if isOwner() || (can('website') && (signed(request.resource.data) == []
+        || (signed(request.resource.data) == signed(resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'body', 'date', 'memo', 'urgent']))));
+    }
+    // Finished pages of approved notices, opened one by one from the notice.
+    match /letters/{id} {
+      allow get: if true;
+      allow list, delete: if can('website');
+      allow create: if isOwner();
+    }
+    // Signature and seal. If the public could read these, anyone could forge a paper.
+    match /private/{id} {
+      allow read, write: if isOwner();
+    }
+    // Reference numbers only go up, one at a time. Owners may set where the year starts.
+    match /counters/{year} {
+      allow read: if can('website');
+      allow write: if isOwner();
+      allow create: if can('website') && request.resource.data.keys().hasOnly(['last']) && request.resource.data.last == 1;
+      allow update: if can('website') && request.resource.data.keys().hasOnly(['last']) && request.resource.data.last == resource.data.last + 1;
     }
 
     // Any visitor may add exactly one to the view count of a notice or news item, and change nothing else.

@@ -73,6 +73,7 @@ type FormProps = {
 const FAILURES: [string, string][] = [
   ['email-already-in-use', 'এই রোল বা ইমেইলে আগেই একটি একাউন্ট আছে।'], ['already-admin', 'এই ইমেইল আগে থেকেই এডমিন তালিকায় আছে।'], ['weak-password', 'আরও শক্ত পাসওয়ার্ড দিন।'],
   ['invalid-credential', 'বর্তমান পাসওয়ার্ড মেলেনি।'], ['invalid-email', 'ইমেইলটি ঠিক নেই।'], ['too-many-requests', 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার করুন।'], ['network', 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।'],
+  ['notice-reworded', 'এর মধ্যে কেউ নোটিশটি বদলেছেন। নতুন লেখাটি দেখে আবার অনুমোদন দিন।'],
   ['permission', 'অনুমতি নেই। প্রধান এডমিনকে জানান, অথবা Firebase-এ নতুন Rules বসানো আছে কি না দেখুন।']];
 export const explain = (err: unknown) => {
   const code = `${(err as { code?: string }).code ?? ''} ${err}`;

@@ -5,7 +5,13 @@ export type Attachment = { name: string; url: string };
 
 export type Notice = Doc & { title: string; titleEn?: string; body: string; bodyEn?: string; category: string; date: string; pinned: boolean; views?: number; url?: string;
   /** Last day it is current; afterwards it moves to the archive. A future `date` keeps it off the site until then. */
-  until?: string; urgent?: boolean; poster?: string; photoId?: string; files?: Attachment[] };
+  until?: string; urgent?: boolean; poster?: string; photoId?: string; files?: Attachment[];
+  /** Offered on the college letterhead unless switched off. */
+  pad?: boolean;
+  /** Reference number, given once when it is published. */
+  memo?: string;
+  /** Pages in `letters`, drawn with the signature when an owner approved it. Emptied when the wording changes. */
+  signed?: string[] };
 export type Teacher = Doc & { name: string; nameEn?: string; designation: string; designationEn?: string; department: string; departmentEn?: string; kind: 'teacher' | 'staff' | 'retired'; photo: string; order: number;
   /** Empty here when hidden: this collection is public, so the real ones are then only in `contacts`. */
   phone: string; email: string; showContact?: boolean;
@@ -30,6 +36,12 @@ export type Slide = Doc & { title: string; titleEn?: string; image: string; phot
   text?: string; textEn?: string; button?: string; buttonEn?: string; link?: string; on?: boolean; from?: string; until?: string;
   focus?: 'top' | 'center' | 'bottom'; mobile?: string; mobileId?: string };
 export type FullPhoto = Doc & { image: string };
+/** One finished page of an approved notice. Never redrawn, so a later principal's name cannot appear on it. */
+export type LetterPage = Doc & { image: string };
+/** The last reference number given in a year; the document id is the year. */
+export type Counter = Doc & { last: number };
+/** Readable by owners only: a public signature could be put on forged papers. */
+export type Private = Doc & { signature?: string; seal?: string };
 export type Routine = Doc & { program: string; day: string; time: string; subject: string; teacher: string; room: string };
 export type Student = Doc & { name: string; roll: string; program: string; session: string; phone: string };
 export type Result = Doc & { studentUid: string; exam: string; year: string; gpa: string; subjects: { name: string; marks: number; grade: string }[] };
@@ -42,6 +54,7 @@ export type Admission = Doc & {
 };
 export type AdmissionStatus = Doc & { status: Status };
 export type Design = 'classic' | 'arch';
+export type PadStyle = 'formal' | 'arch' | 'own';
 export type Settings = Doc & {
   name: string; nameEn: string; address: string; addressEn?: string; phone: string; whatsapp: string; email: string; eiin: string; established: string;
   tagline: string; taglineEn?: string; principalName: string; principalNameEn?: string; principalMessage: string; principalMessageEn?: string; principalPhoto: string;
@@ -51,6 +64,10 @@ export type Settings = Doc & {
   alertOn?: boolean; alertText?: string; alertTextEn?: string;
   /** Look of the public site; the original one when never chosen. */
   design?: Design;
+  padStyle?: PadStyle;
+  /** The college's own paper in `photos`, and how much of its top and bottom (in %) is already printed. */
+  padPaper?: string; padTop?: number; padBottom?: number;
+  memoPrefix?: string;
   slideSeconds?: string; slideEffect?: 'fade' | 'slide' | 'zoom';
   /** Lets admins pick from Google Photos. Public by design, not a secret. */
   googleClientId?: string;
@@ -69,7 +86,7 @@ export type Collections = {
   admins: AdminUser; activity: Activity;
   settings: Settings; notices: Notice; teachers: Teacher; courses: Course; news: News; pages: Page; files: FileLink; gallery: Photo; albums: Album; videoAlbums: VideoAlbum; videos: Video; events: CollegeEvent; slides: Slide; drafts: Draft; contacts: Contact;
   routines: Routine; students: Student; results: Result; attendance: Attendance; fees: Fee;
-  photos: FullPhoto; admissions: Admission; admissionStatus: AdmissionStatus;
+  photos: FullPhoto; letters: LetterPage; counters: Counter; private: Private; admissions: Admission; admissionStatus: AdmissionStatus;
 };
 export type Col = keyof Collections;
 export type Session = { uid: string; role: 'admin' | 'student' };
