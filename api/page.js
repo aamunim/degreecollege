@@ -103,7 +103,9 @@ export async function GET(request) {
     ...meta('twitter:card', found.image && found.square ? 'summary' : 'summary_large_image'),
     `<script type="application/ld+json">${graph}</script>`,
   ].join('\n    ');
-  const page = html.replace(/<!-- about -->[\s\S]*<!-- \/about -->/, () => tags);
+  // The look is told at once, so a first visit does not start in another one.
+  const { design } = (await choices()).site;
+  const page = (['arch', 'river'].includes(design) ? html.replace('<html ', `<html data-design="${design}" `) : html).replace(/<!-- about -->[\s\S]*<!-- \/about -->/, () => tags);
   // Kept close to visitors for five minutes, so most visits never reach this function.
   return new Response(page, { headers: { ...headers, 'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=600' } });
 }

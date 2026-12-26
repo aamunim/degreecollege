@@ -24,7 +24,7 @@ const told = [];
 before(async () => {
   server = createServer(async (q, r) => {
     const { pathname } = new URL(q.url, 'http://x');
-    if (pathname === '/app.html') return r.end('<head><!-- about --><title>old</title><!-- /about --></head><div id="root"></div>');
+    if (pathname === '/app.html') return r.end('<html lang="bn"><head><!-- about --><title>old</title><!-- /about --></head><div id="root"></div>');
     if (pathname.endsWith(':runQuery')) {
       let body = ''; for await (const c of q) body += c;
       if (down) { r.statusCode = 500; return r.end(); }
@@ -142,4 +142,18 @@ test('llms.txt follows the choice about AI', async () => {
     assert.equal(r.status, 200);
     assert.ok(r.text.startsWith('# আমাদের কলেজ') && r.text.includes('/notices/my-notice)') && !r.text.includes('/later') && !r.text.includes('লুকানো') && !r.text.includes('/videos)'));
   } finally { Date.now = now; DATA.settings.seo.noAi = true; await new Promise((r) => setTimeout(r, 5)); }
+});
+
+test('the first page already knows the chosen design', async () => {
+  const now = Date.now, site = DATA.settings.site;
+  let ahead = 120_000;
+  try {
+    for (const [design, want] of [['river', 'river'], ['arch', 'arch'], ['classic', ''], ['"><script>', '']]) {
+      site.design = design; ahead += 600_000; Date.now = () => now() + ahead;
+      await open(page, '/'); await new Promise((r) => setTimeout(r, 20)); // The kept answer is renewed behind the visitor's back.
+      const html = (await open(page, '/')).text;
+      assert.equal(/<html data-design="([^"]*)" /.exec(html)?.[1] ?? '', want, design);
+      assert.ok(html.includes('lang="bn"'));
+    }
+  } finally { Date.now = now; delete site.design; }
 });

@@ -48,6 +48,6 @@ export function Helpline() {
       <header><b>{t('হেল্পলাইন')}</b><button aria-label={t('বন্ধ করুন')} onClick={() => { setOpen(false); button.current?.focus(); }}><Icon name="close" /></button></header>
       <ul>{people.map((h) => <li key={h.id}><span><b>{local(h, 'name')}</b>{h.role && <small>{local({ ...h, role: h.role }, 'role')}</small>}</span>{link(h, 'call')}{link(h, 'chat')}</li>)}</ul>
     </section>}
-    <button ref={button} className="help-button" aria-expanded={open} aria-controls={open ? 'helpline' : undefined} aria-label={t('হেল্পলাইন')} title={t('হেল্পলাইন')} onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'headset'} size={28} /></button>
+    <button ref={button} className="help-button" aria-expanded={open} aria-controls={open ? 'helpline' : undefined} aria-label={t('হেল্পলাইন')} title={t('হেল্পলাইন')} onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'headset'} size={28} /><span aria-hidden="true">{t('হেল্পলাইন')}</span></button>
   </div>;
 }

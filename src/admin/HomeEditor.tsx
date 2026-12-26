@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SECTIONS } from '../../api/_text.js';
 import { arranged, buttonOn, framed, goodLink, isGold, MAX_BUTTONS, MAX_OWN, original, PARTS, type FromFrame, type PartId, type ToFrame } from '../lib/home';
+import { known } from '../lib/design';
 import type { Lang } from '../lib/i18n';
 import { trackingCode } from '../lib/ids';
 import { store } from '../lib/store';
@@ -16,7 +17,7 @@ const NAMES: Record<PartId, string> = { buttons: 'বোতামের সা�
 /** The heading the site uses by itself, shown as a hint. */
 const USUAL: Partial<Record<PartId, string>> = { notices: 'নোটিশ বোর্ড', principal: 'অধ্যক্ষের বাণী', courses: 'কোন কোর্সে পড়তে চান?', apply: 'ঘরে বসেই ভর্তির আবেদন', teachers: 'আমাদের শিক্ষকমন্ডলী', news: 'সংবাদ ও আয়োজন', gallery: 'কলেজের মুহূর্ত', corner: 'একাডেমিক কর্নার' };
 const COUNTS: Partial<Record<PartId, number[]>> = { notices: [3, 5, 8, 10], teachers: [4, 8, 12], news: [3, 6, 9] };
-const KINDS = { photo: 'ছবি ও লেখা', text: 'শুধু লেখা', blue: 'নীল রঙের ঘোষণা' };
+const KINDS = { photo: 'ছবি ও লেখা', text: 'শুধু লেখা', blue: 'রঙিন ঘোষণা' };
 const ICONS: Partial<Record<IconName, string>> = { form: 'ফরম', award: 'ফলাফল', calendar: 'ক্যালেন্ডার', book: 'বই', exam: 'কাগজ', person: 'মানুষ', bell: 'ঘণ্টা', phone: 'ফোন', mail: 'চিঠি', play: 'ভিডিও', folder: 'ফোল্ডার', pin: 'ঠিকানা', save: 'ডাউনলোড', search: 'খোঁজা', home: 'বাড়ি', more: 'আরও' };
 const nameOf = (p: HomePart) => (p.own ? p.title || 'নতুন অংশ' : NAMES[p.id as PartId]);
 
@@ -35,7 +36,7 @@ export function HomeEditor() {
   const { q, s, save } = useSite();
   if (q.error) return <Failed retry={q.reload} />;
   if (q.data === undefined) return <Skeleton />;
-  return <Editor saved={s.home} design={s.design === 'arch' ? 'arch' : 'classic'} open={s.admissionOpen} save={save} />;
+  return <Editor saved={s.home} design={known(s.design)} open={s.admissionOpen} save={save} />;
 }
 
 function Editor({ saved, design, open: admitting, save }: { saved?: HomeLayout; design: Design; open: boolean; save: (d: object, what: string) => Promise<void> }) {

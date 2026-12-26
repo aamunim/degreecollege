@@ -2,17 +2,17 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { local, t, tr } from '../lib/i18n';
 import { useHome } from '../lib/home';
-import type { Filter } from '../lib/store';
-import type { Album, Course, HomePart, Notice, Photo, Video } from '../lib/types';
-import { num, byDate, byOrder, isCurrent, isPublished, useList, useSettings, keyOf } from '../lib/util';
+import type { Course, HomePart, Notice, Video } from '../lib/types';
+import { num, byOrder, useList, useSettings, keyOf } from '../lib/util';
 import { Avatar, DateBadge, Each, Hold, Icon, Views } from '../ui';
 import { Cover, VideoPlayer } from '../viewer';
+import { type Moment, useHomeData } from './homeData';
 import { Apply, Directory, Hero, Ticker, Title } from './Home';
 import { heading, OwnPart, Services } from './HomeParts';
-import { Events, NewsCard, NoticeRow, Person, useUpcoming } from './Public';
+import { Events, NewsCard, NoticeRow, Person } from './Public';
 
 /** Notices of one course at a time, without leaving the page. */
-function Board({ rows, count }: { rows: Notice[]; count: number }) {
+export function Board({ rows, count }: { rows: Notice[]; count: number }) {
   const [pick, setPick] = useState('');
   const names = [...(useList('courses').data ?? [])].sort(byOrder).map((c) => c.name).filter((c) => rows.some((n) => n.category === c));
   const [first, ...rest] = pick ? rows.filter((n) => n.category === pick) : rows;
@@ -39,16 +39,15 @@ function Doors({ rows }: { rows: Course[] }) {
 }
 
 /** One telling sentence of the message; greetings are too short to stand alone. */
-function quote(text: string) {
+export function quote(text: string) {
   const parts = text.split(/(?<=[।.!?])\s+/).map((x) => x.trim()).filter(Boolean);
   const line = parts.find((x) => x.length >= 40) ?? parts[0] ?? '';
   return line.length > 190 ? `${line.slice(0, 180).replace(/\s\S*$/, '')}…` : line;
 }
 
-type Moment = { id: string; title: string; image?: string; to?: string; video?: Video; note?: string };
 // Which tiles are bigger, by how many there are, so that the wall always closes without gaps.
 const SHAPES: Record<number, string[]> = { 1: ['full'], 2: ['big', 'big'], 3: ['big', 'wide', 'wide'], 4: ['big', 'wide'], 5: ['big'], 6: ['big', 'tall', 'wide', 'wide'], 7: ['big', 'tall', '', '', 'wide'] };
-function Moments({ items }: { items: Moment[] }) {
+export function Moments({ items }: { items: Moment[] }) {
   const [playing, setPlaying] = useState<Video | null>(null);
   return <><div className="wall">{items.map((m, k) => {
     const look = <>{m.video ? <><Cover video={m.video} /><i><Icon name="play" size={k ? 22 : 32} /></i></> : <img src={m.image} alt="" loading="lazy" />}<span>{m.title}{m.note && <small>{m.note}</small>}</span></>;
@@ -56,37 +55,10 @@ function Moments({ items }: { items: Moment[] }) {
     return m.video ? <button key={m.id} className={shape} onClick={() => setPlaying(m.video!)}>{look}</button> : <Link key={m.id} className={shape} to={m.to!}>{look}</Link>;
   })}</div>{playing && <VideoPlayer video={playing} close={() => setPlaying(null)} />}</>;
 }
-function moments(videos: Video[], albums: Album[], loose: Photo[]): Moment[] {
-  const v = videos.slice(0, 3).map((x): Moment => ({ id: x.id, title: local(x, 'title'), video: x }));
-  const a = albums.map((x): Moment => ({ id: x.id, title: local(x, 'title'), image: x.cover, to: `/gallery/${x.id}`, note: `${num(x.count)}${t('টি ছবি').replace(/^(?=\w)/, ' ')}` }));
-  const p = loose.map((x): Moment => ({ id: x.id, title: local(x, 'title'), image: x.image, to: `/gallery/${x.albumId || 'other'}` }));
-  const mixed = [0, 1, 2, 3].flatMap((k) => [v[k], a[k]]).filter(Boolean);
-  return [...mixed, ...p.filter((x) => !a.some((y) => y.image === x.image))].slice(0, 7);
-}
-
 export function HomeArch() {
   const s = useSettings();
   const home = useHome('arch');
-  const part = (id: string) => home.parts.find((p) => p.id === id);
-  // Nothing is fetched for parts that are switched off.
-  const need = (id: string, filter: Filter) => (part(id) ? filter : null);
-  const latest = useList('notices', { sort: ['date', 'desc'], limit: 30 });
-  const pinned = useList('notices', { where: ['pinned', true] });
-  const all = latest.data && [...(pinned.data ?? []), ...latest.data.filter((n) => !n.pinned)].filter(isCurrent).sort((a, b) => Number(b.pinned) - Number(a.pinned) || byDate(a, b));
-  const courses = useList('courses', need('courses', {}));
-  const teachers = useList('teachers', need('teachers', { sort: ['order', 'asc'], limit: Math.max(12, (part('teachers')?.count ?? 0) * 2) }));
-  // A few extra, because items waiting for their day come back too.
-  const news = useList('news', need('news', { sort: ['date', 'desc'], limit: 6 + (part('news')?.count || 3) }));
-  const top = useList('news', need('news', { where: ['featured', true] })).data?.filter(isPublished)[0];
-  const events = useUpcoming(3);
-  const albumList = useList('albums', need('gallery', { sort: ['date', 'desc'], limit: 8 })), looseList = useList('gallery', need('gallery', { sort: ['date', 'desc'], limit: 7 })), videoList = useList('videos', need('gallery', { sort: ['date', 'desc'], limit: 4 }));
-  const waiting = [albumList, looseList, videoList].some((q) => !q.data && !q.error);
-  const albums = (albumList.data ?? []).filter((a) => a.count > 0).slice(0, 4);
-  const loose = looseList.data ?? [];
-  const fill = useList('gallery', albums.length ? need('gallery', { where: ['albumId', albums[0].id] }) : null).data ?? [];
-  const videos = videoList.data ?? [];
-  const lead = useList('videos', need('gallery', { where: ['featured', true] })).data?.[0] ?? videos[0];
-  const wall = moments(lead ? [lead, ...videos.filter((v) => v.id !== lead.id)] : [], albums, [...fill, ...loose]);
+  const { part, latest, all, courses, teachers, news, events, waiting, lead, wall } = useHomeData(home.parts);
   const views: Record<string, (p: HomePart, first: boolean) => ReactNode> = {
     buttons: (_, first) => <Services rows={home.buttons} up={first} />,
     notices: (p) => (
@@ -121,7 +93,7 @@ export function HomeArch() {
     news: (p) => (
       <section className="section pale"><div className="wrap">
         <Title to="/news" more={t('সব সংবাদ')}>{heading(p, t('সংবাদ ও আয়োজন'))}</Title>
-        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')} hold={<Hold like="news" n={p.count || 3} />}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+        <Each q={{ ...news, data: news.data?.slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')} hold={<Hold like="news" n={p.count || 3} />}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
         {!part('notices') && events.length > 0 && <><h3 className="sub">{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></>}
       </div></section>
     ),

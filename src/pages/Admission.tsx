@@ -1,5 +1,5 @@
-import { Fragment, useRef, useState, type FormEvent } from 'react';
-import { useDesign } from '../lib/design';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRich } from '../lib/design';
 import { local, t, tr } from '../lib/i18n';
 import { store } from '../lib/store';
 import { en, fmtDate, num, shrinkImage, today, useList, useSettings } from '../lib/util';
@@ -16,13 +16,16 @@ const REVIEW = [
 
 function StatusCheck() {
   const [result, setResult] = useState<Status | 'missing' | 'error' | null>(null);
+  // Asked for directly: after the page has gone to its top, on to this form.
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => { const id = window.location.hash === '#status' && setTimeout(() => { box.current?.scrollIntoView({ block: 'center' }); box.current?.querySelector('input')?.focus({ preventScroll: true }); }, 50); return () => { if (id) clearTimeout(id); }; }, []);
   const check = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const code = en(String(new FormData(e.currentTarget).get('code'))).toUpperCase();
     try { setResult((await store.get('admissionStatus', code))?.status ?? 'missing'); } catch { setResult('error'); }
   };
   return (
-    <form className="box" onSubmit={check}>
+    <form className="box" onSubmit={check} ref={box}>
       <h2>{t('আবেদনের অবস্থা')}</h2>
       <label>{t('ট্র্যাকিং কোড')}<input name="code" required maxLength={10} pattern="[A-Za-z0-9]{10}" title={t('১০ অক্ষরের কোড')} autoCapitalize="characters" /></label>
       <button className="btn">{t('অবস্থা দেখুন')}</button>
@@ -39,7 +42,7 @@ export function Admission() {
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
 
-  const arch = useDesign() === 'arch';
+  const rich = useRich();
   const [step, setStep] = useState(0);
   const [given, setGiven] = useState<Record<string, string>>({});
   const form = useRef<HTMLFormElement>(null);
@@ -56,7 +59,7 @@ export function Admission() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) ?? '').trim();
-    if (arch && step < 2) {
+    if (rich && step < 2) {
       // The other step is hidden, so each one is checked on its own.
       const inputs = e.currentTarget.querySelectorAll<HTMLInputElement>(`[data-step="${step}"] :is(input, select, textarea)`);
       if ([...inputs].some((x) => !x.reportValidity())) return;
@@ -105,7 +108,7 @@ export function Admission() {
   return (
     <PageFrame title={t('ভর্তির আবেদন')}>
       <div className="two-col">
-        {s.admissionOpen && arch ? (
+        {s.admissionOpen && rich ? (
           <form className="box form stepped" onSubmit={submit} noValidate ref={form}>
             <ol className="step-line">{STEPS.map((l, k) => <li key={l} className={k < step ? 'done' : ''} aria-current={k === step ? 'step' : undefined}><b>{num(k + 1)}</b>{t(l)}</li>)}</ol>
             <div className="fields" data-step="0" hidden={step !== 0}>{fields.name}{fields.birth}{fields.father}{fields.mother}{fields.phone}{fields.photo}{fields.address}{fields.preview}</div>

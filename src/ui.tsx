@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useDesign } from './lib/design';
+import { LILY } from './lib/scene';
 import { servedTitle } from './lib/seo';
 import { local, t, tr } from './lib/i18n';
 import { num, dateParts, STATUS, useSettings } from './lib/util';
@@ -43,10 +45,11 @@ export function Each<T>({ q, empty, hold, children }: { q: { data?: T[]; error?:
 export function PageFrame({ title, trail = [], children }: { title: string; trail?: [label: string, to: string][]; children: ReactNode }) {
   const college = local(useSettings(), 'name');
   const { pathname } = useLocation();
+  const river = useDesign() === 'river';
   useEffect(() => { document.title = servedTitle(pathname) ?? `${title} | ${college}`; }, [title, college, pathname]);
   return <><div className="page-title"><div className="wrap">
     {trail.length > 0 && <nav className="crumbs" aria-label={t('আপনি এখানে আছেন')}><Link to="/">{t('হোম')}</Link>{trail.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}</nav>}
-    <h1>{title}</h1></div><Arcade /></div><div className="wrap page-body">{children}</div></>;
+    <h1>{title}</h1></div>{river ? <Drawing svg={LILY} /> : <Arcade />}</div><div className="wrap page-body">{children}</div></>;
 }
 export const DateBadge = ({ iso }: { iso: string }) => {
   const d = dateParts(iso);
@@ -60,6 +63,7 @@ export const Views = ({ n = 0 }: { n?: number }) => (
 );
 export const StatusTag = ({ status }: { status: Status }) => <span className={`tag ${status}`}>{tr(STATUS[status])}</span>;
 export const Logo = () => <img className="logo" src={useSettings().logo || '/logo.svg'} alt="" width={76} height={76} />;
+export const Drawing = ({ svg }: { svg: string }) => <div className="drawing" dangerouslySetInnerHTML={{ __html: svg }} />;
 /** The college veranda: a row of arches used as an edge. */
 export const Arcade = () => (
   <svg className="arcade" height="34" width="100%" aria-hidden="true"><defs><pattern id="arcade" width="44" height="34" patternUnits="userSpaceOnUse"><path fillRule="evenodd" d="M0 0h44v34H0zM5 34V22a17 17 0 0134 0v12z" /></pattern></defs><rect width="100%" height="34" fill="url(#arcade)" /></svg>

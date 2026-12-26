@@ -6,6 +6,7 @@ import { Loading } from './ui';
 import { useDesign } from './lib/design';
 import { Home } from './pages/Home';
 import { HomeArch } from './pages/HomeArch';
+import { HomeRiver } from './pages/HomeRiver';
 import * as P from './pages/Public';
 import { Admission } from './pages/Admission';
 import { Privacy } from './pages/Privacy';
@@ -15,7 +16,7 @@ import { Student } from './pages/Student';
 const Admin = lazy(() => import('./admin/Admin'));
 
 // While the design is not known yet, the usual one already fetches what it needs.
-const Front = () => (useDesign() === 'classic' ? <Home /> : <HomeArch />);
+const Front = () => { const design = useDesign(); return design === 'classic' ? <Home /> : design === 'river' ? <HomeRiver /> : <HomeArch />; };
 
 export default function App() {
   const { pathname } = useLocation();

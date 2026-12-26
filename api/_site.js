@@ -54,7 +54,7 @@ export async function find(col, key, fields) {
   const [own, named] = await Promise.all([one(col, key, fields), /[A-Z]/.test(key) ? null : bySlug()]);
   return own ?? named;
 }
-const SITE = ['name', 'nameEn', 'phone', 'email', 'address', 'established', 'facebook', 'youtube'];
+const SITE = ['name', 'nameEn', 'phone', 'email', 'address', 'established', 'facebook', 'youtube', 'design'];
 const SEO = ['sep', 'short', 'bare', 'homeTitle', 'homeText', 'sections', 'hide', 'closed', 'noAi', 'google', 'bing', 'shareAt', 'noPing'];
 let known = { at: 0 };
 /** The college's details and its SEO choices, asked for at most once a minute. */

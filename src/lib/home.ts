@@ -14,7 +14,7 @@ const button = (id: string, name: string, to: string, icon: string): HomeButton 
 /** What visitors see until an admin arranges the page. */
 export const original = (design: Design): HomeLayout => ({
   ticker: true,
-  buttons: [{ ...button('admission', 'ভর্তির আবেদন', '/admission', 'form'), gold: design === 'arch' }, button('result', 'আমার ফলাফল', '/student', 'award'),
+  buttons: [{ ...button('admission', 'ভর্তির আবেদন', '/admission', 'form'), gold: design !== 'classic' }, button('result', 'আমার ফলাফল', '/student', 'award'),
     button('routine', 'ক্লাস রুটিন', '/routine', 'calendar'), button('syllabus', 'সিলেবাস', '/files/syllabus', 'book'),
     button('exam', 'পরীক্ষার রুটিন', '/files/exam', 'exam'), button('teachers', 'শিক্ষকমন্ডলী', '/people/teacher', 'person')],
   parts: PARTS.map((id) => ({ id })),
@@ -62,8 +62,8 @@ if (framed) {
   // A press chooses the part; nothing in the frame leads anywhere.
   window.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
-    const pick = (e.target as Element).closest<HTMLElement>('[data-part]')?.dataset.part;
-    if (pick) tell({ pick });
+    const pick = (e.target as Element).closest<HTMLElement>('[data-part], [data-pick]')?.dataset;
+    if (pick) tell({ pick: pick.part ?? pick.pick });
   }, true);
 }
 

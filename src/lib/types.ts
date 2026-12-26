@@ -62,7 +62,7 @@ export type Admission = Doc & {
   photo: string; status: Status; createdAt: string;
 };
 export type AdmissionStatus = Doc & { status: Status };
-export type Design = 'classic' | 'arch';
+export type Design = 'classic' | 'arch' | 'river';
 export type PadStyle = 'formal' | 'arch' | 'own';
 export type Settings = Doc & {
   name: string; nameEn: string; address: string; addressEn?: string; phone: string; whatsapp: string; email: string; eiin: string; established: string;
@@ -73,6 +73,8 @@ export type Settings = Doc & {
   alertOn?: boolean; alertText?: string; alertTextEn?: string;
   /** Look of the public site; the original one when never chosen. */
   design?: Design;
+  /** What opens the home page in the river design: its drawing unless the college prefers its own slides. */
+  riverHero?: 'drawn' | 'slides';
   padStyle?: PadStyle;
   /** The college's own paper in `photos`, and how much of its top and bottom (in %) is already printed. */
   padPaper?: string; padTop?: number; padBottom?: number;

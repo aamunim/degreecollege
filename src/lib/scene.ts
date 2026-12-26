@@ -1,0 +1,34 @@
+/** The drawings of the third design. */
+const R=(n: number)=>Array.from({length:n},(_,i)=>i);
+const petal=(a: number,k: number,c: string)=>`<path d="M0 0C-19-26-17-66 0-94C17-66 19-26 0 0" transform="rotate(${a}) scale(${k})" fill="${c}"/>`;
+const lily=(x: number,y: number,k: number,a='#d42a63',b='#f0568a')=>`<g transform="translate(${x} ${y}) scale(${k})"><ellipse cy="8" rx="62" ry="10" fill="#0a4a4f" opacity=".35"/>${[-74,74,-52,52].map(d=>petal(d,.95,a)).join('')}${[-34,34,-16,16].map(d=>petal(d,1,b)).join('')}${petal(0,.96,'#ff7ba6')}<path d="M-20 0q20-24 40 0q-20 9-40 0" fill="#ffd257"/></g>`;
+const bud=(x: number,y: number,k: number)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0V70" stroke="#2f7a4c" stroke-width="7"/><path d="M0 4C-24-14-17-54 0-76C17-54 24-14 0 4" fill="#d42a63"/><path d="M0 4C-26-8-22-34-14-46C-10-26-4-12 0 4M0 4C26-8 22-34 14-46C10-26 4-12 0 4" fill="#3d8c57"/></g>`;
+const pad=(x: number,y: number,rx: number,c='#2c8a58',d='#1f6f47')=>`<g transform="translate(${x} ${y})"><ellipse cy="${rx*.05}" rx="${rx}" ry="${rx*.27}" fill="#0b4f56" opacity=".4"/><path d="M0 0L${rx*.93} ${-rx*.1}A${rx} ${rx*.27} 0 1 0 ${rx*.96} ${rx*.08}Z" fill="${c}"/><path d="M0 0L${-rx*.8} ${rx*.1}M0 0L${-rx*.55} ${-rx*.17}M0 0L${-rx*.2} ${rx*.24}M0 0L${rx*.35} ${rx*.22}M0 0L${rx*.1} ${-rx*.25}" stroke="${d}" stroke-width="${Math.max(2,rx/55)}" fill="none"/></g>`;
+const palm=(x: number,y: number,k: number,t=0)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M-7 0Q${-4+t} -110 ${t} -210L${t+9} -210Q${8+t} -100 9 0Z" fill="#8a6a4a"/><path d="M3 0Q${4+t} -110 ${t+4} -210L${t+9} -210Q${8+t} -100 9 0Z" fill="#6d5138"/><g transform="translate(${t+4} -210)">${[[-168,1],[-140,.95],[-20,1],[-48,.95],[18,.9],[-200,.88],[-95,.8]].map(([a,s],i)=>`<path d="M0 0Q50-40 112 6Q56-10 0 0" transform="rotate(${a<-90?a+180:a}) scale(${a<-90?-s:s} ${s})" fill="${i%2?'#2c7a4b':'#3b9159'}"/>`).join('')}<circle cx="-5" cy="7" r="8" fill="#c98a2b"/><circle cx="9" cy="9" r="8" fill="#a86f1d"/></g></g>`;
+const tree=(x: number,y: number,r: number,c: string,d: string)=>`<g><path d="M${x-6} ${y}h12v-${r}h-12z" fill="#7a5a40"/><circle cx="${x}" cy="${y-r*1.35}" r="${r}" fill="${c}"/><path d="M${x} ${y-r*2.35}a${r} ${r} 0 0 1 0 ${r*2}a${r*1.3} ${r*1.3} 0 0 0 0 ${-r*2}" fill="${d}"/></g>`;
+const kid=(x: number,y: number,shirt: string,hair: number)=>`<g transform="translate(${x} ${y})"><path d="M-12 0q0-34 12-34t12 34z" fill="${shirt}"/><circle cy="-43" r="9" fill="#a8714c"/><path d="${hair?'M-10-41q0-13 10-13t10 13q2 12 4 20h-8q0-14-2-20-8 2-14 0z':'M-10-44q1-10 10-10t10 10q-10-5-20 0'}" fill="#2a1c17"/></g>`;
+const bx=690,by=262,bw=560;
+const floor=(y: number,arch: number)=>R(12).map(i=>{const x=bx+18+i*44;return arch?`<path d="M${x} ${y+58}v-30a16 16 0 0 1 32 0v30z" fill="#2f5d63"/><path d="M${x} ${y+58}v-30a16 16 0 0 1 16-16v46z" fill="#24494f"/>`:`<path d="M${x} ${y+8}h32v44h-32z" fill="#2f5d63"/><path d="M${x} ${y+8}h16v44h-16z" fill="#3b7077"/><path d="M${x} ${y+40}h32" stroke="#fff" stroke-width="3"/>`}).join('');
+/** One water lily, the mark of the inner pages. */
+export const LILY=`<svg class="lily" viewBox="0 0 240 150" aria-hidden="true"><ellipse cx="120" cy="128" rx="112" ry="22" fill="#349a62"/>${lily(120,118,1.15)}</svg>`;
+/** The college across the river. Its sky and water follow the light or dark theme through CSS variables. */
+export const SCENE=`<svg class="scene" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>
+<linearGradient id="sk" x2="0" y2="1"><stop stop-color="var(--sk1)"/><stop offset="1" stop-color="var(--sk2)"/></linearGradient><linearGradient id="wt" x2="0" y2="1"><stop stop-color="var(--wt1)"/><stop offset="1" stop-color="var(--wt2)"/></linearGradient></defs>
+<path fill="url(#sk)" d="M0 0h1600v460H0z"/><circle cx="1330" cy="150" r="62" fill="var(--sun)"/>
+<g fill="var(--cl)"><path d="M1010 128q8-34 44-30 16-34 56-26 34-14 52 20 40-6 46 36z"/><path d="M1400 232q6-22 32-20 14-24 42-16 30-8 40 18 28-2 32 18z"/></g>
+<path d="M0 372q120-26 240-14t260-10 280 6 300-14 260 10 260-12v70H0z" fill="var(--far)"/>
+<g>${tree(650,398,40,'#3f8f5a','#2d7548')}${palm(1330,402,.86,24)}${palm(1395,402,.62,-14)}</g>
+<g><path d="M${bx-14} ${by}h${bw+28}v-14h-${bw+28}z" fill="#c4d9d4"/><path d="M${bx} ${by}h${bw}v138h-${bw}z" fill="#fdfcf6"/><path d="M${bx} ${by}h${bw}v7h-${bw}zM${bx} ${by+68}h${bw}v7h-${bw}z" fill="#dfe5dc"/><path d="M${bx} ${by+62}h${bw}v7h-${bw}z" fill="#177354"/>${floor(by+4,0)}${floor(by+76,1)}
+<path d="M900 ${by-14}l70-52 70 52z" fill="#177354"/><path d="M970 ${by-66}l70 52h-70z" fill="#0f5a41"/><path d="M908 ${by-14}h124v152H908z" fill="#fff"/><path d="M970 ${by-14}h62v152h-62z" fill="#eef1ea"/><circle cx="970" cy="${by-30}" r="13" fill="#fff"/><path d="M970 ${by-38}v8h6" stroke="#0f2f57" stroke-width="2.500" fill="none"/><path d="M940 ${by+138}v-52a30 30 0 0 1 60 0v52z" fill="#0f2f57"/><path d="M970 ${by+138}v-82a30 30 0 0 1 30 30v52z" fill="#0a2140"/><path d="M928 ${by+8}h84v26h-84z" fill="#0f2f57"/><path d="M938 ${by+17}h64M948 ${by+25}h44" stroke="#f2c14e" stroke-width="3"/>
+<path d="M1186 ${by-14}v-104" stroke="#8a9a98" stroke-width="5"/><g class="flag"><path d="M1188 ${by-118}q28-10 50 0t42 0v46q-20 10-42 0t-50 0z" fill="#0a6a4b"/><circle cx="1228" cy="${by-94}" r="13" fill="#e23b3b"/></g></g>
+${tree(1270,400,40,'#4b9a62','#357f4f')}
+<path d="M0 396q200-14 420-4t420 6 420-2 340-6v60H0z" fill="#8ec063"/><path d="M0 412q260-12 520 0t560 0 520-4v44H0z" fill="#6aa94f"/>
+<g stroke="#4e8f41" stroke-width="3">${R(66).map(i=>`<path d="M${i*25+6} ${424+(i%3)*5}l-4-13m4 13l1-16m-1 16l6-12"/>`).join('')}</g>
+${kid(800,418,'#fff',1)}${kid(832,421,'#fff',0)}${kid(1090,419,'#fff',1)}${kid(1120,421,'#fff',1)}
+<path d="M0 440q400-10 800 0t800 0v260H0z" fill="url(#wt)"/>
+<g opacity=".22"><path d="M${bx} 444h${bw}v52q-90 8-180 0t-190 4-190-6z" fill="#fff"/></g>
+<g stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"><path d="M120 486h130M330 520h80M560 478h70M1010 520h120M1290 486h150M700 566h100M1420 548h90"/></g>
+<g class="boat"><path d="M318 500q120 40 262-6-22 48-76 50h-98q-60-2-88-44z" fill="#5b3b28"/><path d="M318 500q120 40 262-6l-6 12q-128 40-248 6z" fill="#7d5539"/><path d="M400 512q4-54 46-54t46 52z" fill="#d9b36c"/><path d="M446 458q42 0 46 52l-24 2q-2-40-22-54" fill="#b98f4b"/>${kid(372,512,'#fff',1)}${kid(520,508,'#1f4f8f',0)}<path d="M548 470l44 72" stroke="#3e2a1e" stroke-width="5"/></g>
+${pad(1130,560,74)}${pad(1290,600,120,'#349a62')}${pad(840,628,104)}${lily(1190,566,.62)}${bud(1068,548,.42)}
+${pad(1480,660,190,'#2c8a58')}${lily(1372,640,1.500)}${bud(1540,590,1)}${lily(900,634,.95,'#c2255c','#ea4c82')}${pad(230,660,170,'#349a62')}${lily(150,656,1.150)}${bud(330,610,.7)}${pad(610,690,110,'#26794d')}
+</svg>`;

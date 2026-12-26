@@ -7,7 +7,7 @@ import type { HomeButton, HomePart } from '../lib/types';
 import { useFullPhoto, useSettings } from '../lib/util';
 import { Icon, isIcon } from '../ui';
 
-function To({ to, className, style, children }: { to: string; className?: string; style?: React.CSSProperties; children: ReactNode }) {
+export function To({ to, className, style, children }: { to: string; className?: string; style?: React.CSSProperties; children: ReactNode }) {
   const look = { className, style };
   return to.startsWith('/') ? <Link to={to} {...look}>{children}</Link> : to.startsWith('tel:') ? <a href={to} {...look}>{children}</a> : <a href={to} target="_blank" rel="noreferrer" {...look}>{children}</a>;
 }
