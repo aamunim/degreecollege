@@ -6,7 +6,7 @@ import { useHome } from '../lib/home';
 import type { Filter } from '../lib/store';
 import type { HomePart, Notice, Slide } from '../lib/types';
 import { num, byDate, byOrder, isCurrent, isPublished, slideOn, useFullPhoto, useList, useSettings, keyOf } from '../lib/util';
-import { Avatar, DateBadge, Each, Icon, Views, type IconName } from '../ui';
+import { Avatar, DateBadge, Each, Hold, Icon, Views, type IconName } from '../ui';
 import { VideoCard } from '../viewer';
 import { heading, OwnPart, Services } from './HomeParts';
 import { Events, NewsCard, NoticeRow, Person, PhotoAlbum, useUpcoming } from './Public';
@@ -44,15 +44,17 @@ export function Hero() {
   const slides = on?.length ? on : on || q.error ? none : [];
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const most = useNarrow() ? 5 : 8; // More would run under the arrows.
   const [touch, setTouch] = useState<number | null>(null);
   const n = slides.length;
   const i = n ? ((at % n) + n) % n : 0;
   const wait = Math.max(3, Number(settings.slideSeconds) || 6) * 1000;
   useEffect(() => {
-    if (n < 2 || paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (n < 2 || paused || stopped || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setTimeout(() => setAt(i + 1), wait);
     return () => clearTimeout(t);
-  }, [n, i, paused, wait]);
+  }, [n, i, paused, stopped, wait]);
   const slide = slides[i];
   // Only the neighbours are mounted, so any number of slides costs the same up front.
   const near = slides.filter((_, k) => k === i || k === (i + 1) % n || k === (i + n - 1) % n);
@@ -65,23 +67,31 @@ export function Hero() {
       onTouchStart={(e) => setTouch(e.touches[0].clientX)}
       onTouchEnd={(e) => { const d = touch === null ? 0 : e.changedTouches[0].clientX - touch; setTouch(null); if (n > 1 && Math.abs(d) > 45) setAt(i + (d < 0 ? 1 : -1)); }}>
       {near.map((s) => <HeroImage key={s.id} slide={s} active={s === slide} />)}
-      <div className="hero-text" key={slide?.id}><h1>{message ? local(slide, 'title') : local(settings, 'tagline')}</h1>{message ? slide.text && <p>{local({ ...slide, text: slide.text }, 'text')}</p> : slide?.title && <p>{local(slide, 'title')}</p>}
+      <div className="hero-text" key={slide?.id}><h1>{message ? local(slide, 'title') : local(settings, 'tagline') || local(settings, 'name')}</h1>{message ? slide.text && <p>{local({ ...slide, text: slide.text }, 'text')}</p> : slide?.title && <p>{local(slide, 'title')}</p>}
         {button && (slide.link!.startsWith('/') ? <Link className="btn gold" to={slide.link!}>{button} <Icon name="arrow" size={18} /></Link> : <a className="btn gold" href={slide.link} target="_blank" rel="noreferrer">{button} <Icon name="arrow" size={18} /></a>)}</div>
       {n > 1 && <>
         <button className="prev" aria-label={t('আগের ছবি')} onClick={() => setAt(i - 1)}><Icon name="back" /></button>
         <button className="next" aria-label={t('পরের ছবি')} onClick={() => setAt(i + 1)}><Icon name="arrow" /></button>
-        {n <= 8
-          ? <div className={`dots ${paused ? 'held' : ''}`} style={{ '--wait': `${wait}ms` } as React.CSSProperties}>{slides.map((s, k) => <button key={s.id} aria-label={`${t('ছবি')} ${num(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)}>{k === i && <i key={at} />}</button>)}</div>
+        <div className="slide-line">{n <= most
+          ? <div className={`dots ${paused || stopped ? 'held' : ''}`} style={{ '--wait': `${wait}ms` } as React.CSSProperties}>{slides.map((s, k) => <button key={s.id} aria-label={`${t('ছবি')} ${num(k + 1)}`} aria-current={k === i} onClick={() => setAt(k)}>{k === i && <i key={at} />}</button>)}</div>
           : <div className="dots count">{num(i + 1)} / {num(n)}</div>}
+          <Pause on={stopped} set={setStopped} label={t('ছবি বদল')} /></div>
       </>}
     </section>
   );
 }
-/** The latest notices, moving slowly under the menu. Stops under the pointer or keyboard focus. */
-export function Ticker({ rows }: { rows: Notice[] }) {
-  if (!rows.length) return null;
-  const items = (copy: boolean) => <span aria-hidden={copy}>{rows.map((n) => <Link key={n.id} to={`/notices/${keyOf(n)}`} tabIndex={copy ? -1 : undefined}>{n.urgent && <b>{t('জরুরি')}</b>}{local(n, 'title')}</Link>)}</span>;
-  return <div className="ticker"><strong>{t('সর্বশেষ')}</strong><div><p>{items(false)}{items(true)}</p></div></div>;
+/** Stops what moves by itself. Hidden for visitors whose device already asks for no movement. */
+const Pause = ({ on, set, label }: { on: boolean; set: (on: boolean) => void; label: string }) =>
+  <button className="pause" aria-label={`${label}: ${on ? t('চালান') : t('থামান')}`} title={on ? t('চালান') : t('থামান')} onClick={() => set(!on)}><Icon name={on ? 'play' : 'pause'} size={18} /></button>;
+
+/** The latest notices, moving slowly under the menu. Stops under the pointer, for the keyboard and for good with its button; it can then be scrolled by hand. */
+export function Ticker({ rows }: { rows?: Notice[] }) {
+  const [stopped, setStopped] = useState(false), [keyed, setKeyed] = useState(false);
+  if (rows && !rows.length) return null;
+  const items = (copy: boolean) => <span aria-hidden={copy}>{rows?.map((n) => <Link key={n.id} to={`/notices/${keyOf(n)}`} tabIndex={copy ? -1 : undefined}>{n.urgent && <b>{t('জরুরি')}</b>}{local(n, 'title')}</Link>)}</span>;
+  return <div className={`ticker ${stopped || keyed ? 'still' : ''}`}><strong>{t('সর্বশেষ')}</strong>
+    <div onBlur={() => setKeyed(false)} onFocus={({ target }) => { if (!target.matches(':focus-visible')) return; setKeyed(true); requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', inline: 'center' })); }}><p>{items(false)}{items(true)}</p></div>
+    <Pause on={stopped} set={setStopped} label={t('চলমান নোটিশ')} /></div>;
 }
 
 export const Title = ({ children, to, more }: { children: string; to?: string; more?: string }) => (
@@ -131,7 +141,7 @@ export function Home() {
     notices: (p) => (
         <section>
           <Title to="/notices" more={t('সকল নোটিশ')}>{heading(p, t('নোটিশ বোর্ড'))}</Title>
-          <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')}>{([first, ...rest]) => (
+          <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')} hold={<Hold like="board" n={p.count || 7} />}>{([first, ...rest]) => (
             <div className="board">
               <Link className="lead-notice" to={`/notices/${keyOf(first)}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
               <ul className="notices">{rest.slice(0, p.count ? p.count - 1 : 6).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
@@ -151,7 +161,7 @@ export function Home() {
     courses: (p) => (
       <section className="doors"><div className="wrap">
         <h2>{heading(p, t('কোন কোর্সে পড়তে চান?'))}</h2>
-        <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => (
+        <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')} hold={<Hold like="door-row" n={3} />}>{(rows) => (
           <div className="door-row">{[...rows].sort(byOrder).map((c) => <Link key={c.id} to="/courses" className="door"><strong>{local(c, 'name')}</strong><p>{local(c, 'description')}</p><span>{t('বিস্তারিত')}{' '}<Icon name="arrow" size={17} /></span></Link>)}</div>
         )}</Each>
       </div></section>
@@ -160,13 +170,13 @@ export function Home() {
     teachers: (p) => (
       <section className="section"><div className="wrap">
         <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{heading(p, t('আমাদের শিক্ষকমন্ডলী'))}</Title>
-        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <div className="cards four">{rows.slice(0, p.count || 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
+        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')} hold={<Hold like="people" n={p.count || 4} />}>{(rows) => <div className="cards four">{rows.slice(0, p.count || 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
       </div></section>
     ),
     news: (p) => (
       <section className="section pale"><div className="wrap">
         <Title to="/news" more={t('সব সংবাদ')}>{heading(p, t('সংবাদ ও আয়োজন'))}</Title>
-        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')} hold={<Hold like="news" n={p.count || 3} />}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
         {events.length > 0 && <><h3 className="sub">{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></>}
       </div></section>
     ),
@@ -186,7 +196,7 @@ export function Home() {
   const side = (id?: string) => id === 'notices' || id === 'principal';
   return (
     <>
-      {home.ticker && <Ticker rows={(all ?? []).slice(0, 6)} />}
+      {home.ticker && <Ticker rows={all?.slice(0, 6)} />}
       <Hero />
       {home.parts.map((p, k) => {
         const next = home.parts[k + 1], pair = side(p.id) && side(next?.id);

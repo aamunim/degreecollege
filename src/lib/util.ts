@@ -100,6 +100,8 @@ export const useSeo = () => { const q = useDoc('settings', 'seo'); return { ...q
 const SITE = 'college-site';
 let lastSite: Partial<Collections['settings']> | null | undefined;
 try { lastSite = JSON.parse(localStorage.getItem(SITE) ?? 'null'); } catch { /* storage blocked */ }
+/** A first visitor sees no sample numbers while the real ones load. */
+const unknown = store.demo ? {} : { phone: '', whatsapp: '', email: '', address: '', established: '', eiin: '' };
 export function useSettings(): Collections['settings'] {
   const { data } = useDoc('settings', 'site');
   useEffect(() => {
@@ -107,12 +109,14 @@ export function useSettings(): Collections['settings'] {
     lastSite = data;
     try { localStorage.setItem(SITE, JSON.stringify(data)); } catch { /* loaded anew next time */ }
   }, [data]);
-  return { ...defaultSettings, ...(data === undefined ? lastSite : data) };
+  return { ...defaultSettings, ...(data === undefined ? lastSite ?? unknown : data) };
 }
 
+let signedIn = false;
 export function useSession() {
   const [session, setSession] = useState<Session | null | undefined>();
-  useEffect(() => store.onSession((s) => { clearCache(); setSession(s); }), []);
+  // A visitor without an account keeps what is already on its way; anything else may not outlive a change of account.
+  useEffect(() => store.onSession((s) => { if (s || signedIn) clearCache(); signedIn = Boolean(s); setSession(s); }), []);
   return session;
 }
 

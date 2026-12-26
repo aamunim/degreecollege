@@ -97,7 +97,7 @@ export function Layout() {
         </div>
       </nav>
       {/* Until the design is known the page stays out of sight, but already fetches what it needs. */}
-      {!design && <Loading />}
+      {!design && <div className="first-load"><Loading /></div>}
       <main id="main" tabIndex={-1} hidden={!design}><Outlet /></main>
       <footer className="footer"><Arcade />
         <div className="wrap footer-grid">

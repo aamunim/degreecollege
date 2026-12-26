@@ -14,7 +14,8 @@ import { Student } from './pages/Student';
 
 const Admin = lazy(() => import('./admin/Admin'));
 
-const Front = () => (useDesign() === 'arch' ? <HomeArch /> : <Home />);
+// While the design is not known yet, the usual one already fetches what it needs.
+const Front = () => (useDesign() === 'classic' ? <Home /> : <HomeArch />);
 
 export default function App() {
   const { pathname } = useLocation();

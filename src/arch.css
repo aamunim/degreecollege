@@ -61,3 +61,5 @@
 :root[data-theme=dark] .wall img { filter: brightness(.9); }
 @media (max-width: 760px) { :root:not([data-design]) .nav { visibility: hidden; } }
 @media print { .bottom-bar, .paper { display: none !important; } [data-design=arch] body { padding: 0; } }
+@media (pointer: coarse) { [data-design=arch] .dots [aria-current=true] i { top: 19px; } }
+@media (max-width: 620px) { [data-design=arch] .dots button { width: 26px; } [data-design=arch] .dots button::before { width: 18px; } [data-design=arch] .dots [aria-current=true] { width: 44px; } [data-design=arch] .dots [aria-current=true]::before, [data-design=arch] .dots [aria-current=true] i { width: 34px; } .slide-line { gap: 0; } }

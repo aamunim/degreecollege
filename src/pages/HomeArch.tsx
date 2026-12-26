@@ -5,7 +5,7 @@ import { useHome } from '../lib/home';
 import type { Filter } from '../lib/store';
 import type { Album, Course, HomePart, Notice, Photo, Video } from '../lib/types';
 import { num, byDate, byOrder, isCurrent, isPublished, useList, useSettings, keyOf } from '../lib/util';
-import { Avatar, DateBadge, Each, Icon, Views } from '../ui';
+import { Avatar, DateBadge, Each, Hold, Icon, Views } from '../ui';
 import { Cover, VideoPlayer } from '../viewer';
 import { Apply, Directory, Hero, Ticker, Title } from './Home';
 import { heading, OwnPart, Services } from './HomeParts';
@@ -17,7 +17,7 @@ function Board({ rows, count }: { rows: Notice[]; count: number }) {
   const names = [...(useList('courses').data ?? [])].sort(byOrder).map((c) => c.name).filter((c) => rows.some((n) => n.category === c));
   const [first, ...rest] = pick ? rows.filter((n) => n.category === pick) : rows;
   return <>
-    {names.length > 1 && <div className="tabs-line">{['', ...names].map((c) => <button key={c} aria-pressed={c === pick} onClick={() => setPick(c)}>{c ? tr(c) : t('সকল')}</button>)}</div>}
+    {names.length > 1 && <div className="tabs-line" onFocus={(e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>{['', ...names].map((c) => <button key={c} aria-pressed={c === pick} onClick={() => setPick(c)}>{c ? tr(c) : t('সকল')}</button>)}</div>}
     <div className="board" key={pick}>
       <Link className="lead-notice" to={`/notices/${keyOf(first)}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
       <ul className="notices">{rest.slice(0, count - 1).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
@@ -79,10 +79,12 @@ export function HomeArch() {
   const news = useList('news', need('news', { sort: ['date', 'desc'], limit: 6 + (part('news')?.count || 3) }));
   const top = useList('news', need('news', { where: ['featured', true] })).data?.filter(isPublished)[0];
   const events = useUpcoming(3);
-  const albums = (useList('albums', need('gallery', { sort: ['date', 'desc'], limit: 8 })).data ?? []).filter((a) => a.count > 0).slice(0, 4);
-  const loose = useList('gallery', need('gallery', { sort: ['date', 'desc'], limit: 7 })).data ?? [];
+  const albumList = useList('albums', need('gallery', { sort: ['date', 'desc'], limit: 8 })), looseList = useList('gallery', need('gallery', { sort: ['date', 'desc'], limit: 7 })), videoList = useList('videos', need('gallery', { sort: ['date', 'desc'], limit: 4 }));
+  const waiting = [albumList, looseList, videoList].some((q) => !q.data && !q.error);
+  const albums = (albumList.data ?? []).filter((a) => a.count > 0).slice(0, 4);
+  const loose = looseList.data ?? [];
   const fill = useList('gallery', albums.length ? need('gallery', { where: ['albumId', albums[0].id] }) : null).data ?? [];
-  const videos = useList('videos', need('gallery', { sort: ['date', 'desc'], limit: 4 })).data ?? [];
+  const videos = videoList.data ?? [];
   const lead = useList('videos', need('gallery', { where: ['featured', true] })).data?.[0] ?? videos[0];
   const wall = moments(lead ? [lead, ...videos.filter((v) => v.id !== lead.id)] : [], albums, [...fill, ...loose]);
   const views: Record<string, (p: HomePart, first: boolean) => ReactNode> = {
@@ -91,7 +93,7 @@ export function HomeArch() {
       <div className={`wrap front ${events.length ? '' : 'alone'}`}>
         <section>
           <Title to="/notices" more={t('সকল নোটিশ')}>{heading(p, t('নোটিশ বোর্ড'))}</Title>
-          <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')}>{(rows) => <Board rows={rows} count={p.count || 6} />}</Each>
+          <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')} hold={<Hold like="board" n={p.count || 6} />}>{(rows) => <Board rows={rows} count={p.count || 6} />}</Each>
         </section>
         {events.length > 0 && <aside><Title to="/news">{t('আসন্ন অনুষ্ঠান')}</Title><Events rows={events} /></aside>}
       </div>
@@ -106,32 +108,32 @@ export function HomeArch() {
     courses: (p) => (
       <section className="doors"><div className="wrap">
         <h2>{heading(p, t('কোন কোর্সে পড়তে চান?'))}</h2><p className="tip">{t('দরজা খুলে কোর্সের তথ্য দেখুন')}</p>
-        <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <Doors rows={[...rows].sort(byOrder)} />}</Each>
+        <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')} hold={<Hold like="gates" n={3} />}>{(rows) => <Doors rows={[...rows].sort(byOrder)} />}</Each>
       </div></section>
     ),
     apply: (p) => <Apply part={p} />,
     teachers: (p) => (
       <section className="section"><div className="wrap">
         <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{heading(p, t('আমাদের শিক্ষকমন্ডলী'))}</Title>
-        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <div className="cards four">{rows.slice(0, p.count || 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
+        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')} hold={<Hold like="people" n={p.count || 4} />}>{(rows) => <div className="cards four">{rows.slice(0, p.count || 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
       </div></section>
     ),
     news: (p) => (
       <section className="section pale"><div className="wrap">
         <Title to="/news" more={t('সব সংবাদ')}>{heading(p, t('সংবাদ ও আয়োজন'))}</Title>
-        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')} hold={<Hold like="news" n={p.count || 3} />}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
         {!part('notices') && events.length > 0 && <><h3 className="sub">{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></>}
       </div></section>
     ),
-    gallery: (p) => wall.length > 0 && <section className="section moments"><div className="wrap">
+    gallery: (p) => (waiting || wall.length > 0) && <section className="section moments"><div className="wrap">
         <div className="title"><h2>{heading(p, t('কলেজের মুহূর্ত'))}</h2><span><Link to="/gallery">{t('সব ছবি')} <Icon name="arrow" size={17} /></Link>{lead && <Link to="/videos">{t('সব ভিডিও')} <Icon name="arrow" size={17} /></Link>}</span></div>
-        <Moments items={wall} />
+        {waiting ? <Hold like="wall" n={4} /> : <Moments items={wall} />}
       </div></section>,
     corner: (p) => <Directory part={p} />,
   };
   return (
     <>
-      {home.ticker && <Ticker rows={(all ?? []).slice(0, 6)} />}
+      {home.ticker && <Ticker rows={all?.slice(0, 6)} />}
       <Hero />
       {home.parts.map((p, k) => <div key={p.id} data-part={p.id}>{p.own ? <OwnPart part={p} /> : views[p.id](p, k === 0)}</div>)}
     </>

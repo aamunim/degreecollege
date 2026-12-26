@@ -64,7 +64,7 @@ export const settingsTabs: { id: string; label: string; icon: GlyphName; note?: 
   { id: 'college', label: 'পরিচিতি', icon: 'home', fields: [
     { key: 'name', label: 'কলেজের নাম' }, { key: 'nameEn', label: 'ইংরেজি নাম', optional: true },
     { key: 'established', label: 'স্থাপিত (সাল)', optional: true }, { key: 'eiin', label: 'EIIN', optional: true },
-    { key: 'tagline', label: 'হোমের মূল বাক্য', optional: true, bi: true, wide: true },
+    { key: 'tagline', label: 'হোমের মূল বাক্য', optional: true, bi: true, wide: true, hint: 'হোমের ছবির উপরে বড় করে দেখায়। খালি রাখলে কলেজের নাম দেখাবে' },
     { key: 'logo', label: 'লোগো', type: 'image', optional: true, size: [240, 60_000], png: true, hint: 'স্বচ্ছ (transparent) PNG সবচেয়ে ভালো' }] },
   { id: 'contact', label: 'যোগাযোগ', icon: 'phone', fields: [
     { key: 'phone', label: 'ফোন', optional: true, hint: 'কলেজের সাধারণ নম্বর। হেল্পলাইনের নম্বরগুলো মেনুর "হেল্পলাইন" থেকে ঠিক করুন' }, { key: 'whatsapp', label: 'WhatsApp নম্বর', optional: true, hint: 'কলেজের সাধারণ WhatsApp' },
