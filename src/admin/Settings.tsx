@@ -8,7 +8,7 @@ import { explain, Form, type Row } from './Form';
 import { ask, download, Failed, I, log, Skeleton, toast, useMe } from './kit';
 import { schemas, settingsTabs } from './schema';
 
-function useSite() {
+export function useSite() {
   const me = useMe();
   const q = useDoc('settings', 'site');
   const s = useSettings();

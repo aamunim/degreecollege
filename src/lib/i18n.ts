@@ -30,6 +30,8 @@ export function setPrefs(change: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* still applies until reload */ }
   listeners.forEach((l) => l());
 }
+/** For a preview: another language on this page only, without changing the visitor's choice. */
+export function showLang(lang: Lang) { prefs = { ...prefs, lang }; listeners.forEach((l) => l()); }
 export const usePrefs = () =>
   useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => prefs);
 

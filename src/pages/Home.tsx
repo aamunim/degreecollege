@@ -1,11 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { local, t, tr } from '../lib/i18n';
 import { CAMPUS } from '../lib/samples';
-import type { Notice, Slide } from '../lib/types';
+import { useHome } from '../lib/home';
+import type { Filter } from '../lib/store';
+import type { HomePart, Notice, Slide } from '../lib/types';
 import { num, byDate, byOrder, isCurrent, isPublished, slideOn, useFullPhoto, useList, useSettings, keyOf } from '../lib/util';
 import { Avatar, DateBadge, Each, Icon, Views, type IconName } from '../ui';
 import { VideoCard } from '../viewer';
+import { heading, OwnPart, Services } from './HomeParts';
 import { Events, NewsCard, NoticeRow, Person, PhotoAlbum, useUpcoming } from './Public';
 
 const OFFICIAL: [string, string][] = [
@@ -25,11 +28,6 @@ const CORNER: { title: string; icon: IconName; links: [string, string][] }[] = [
 ];
 const Go = ({ to, children }: { to: string; children: string }) =>
   to.startsWith('/') ? <Link to={to}>{tr(children)}</Link> : <a href={to} target="_blank" rel="noreferrer">{tr(children)}</a>;
-
-export const SERVICES: [string, string, IconName][] = [
-  ['ভর্তির আবেদন', '/admission', 'form'], ['আমার ফলাফল', '/student', 'award'], ['ক্লাস রুটিন', '/routine', 'calendar'],
-  ['সিলেবাস', '/files/syllabus', 'book'], ['পরীক্ষার রুটিন', '/files/exam', 'exam'], ['শিক্ষকমন্ডলী', '/people/teacher', 'person'],
-];
 
 const narrow = matchMedia('(max-width: 620px)');
 const useNarrow = () => useSyncExternalStore((f) => { narrow.addEventListener('change', f); return () => narrow.removeEventListener('change', f); }, () => narrow.matches);
@@ -90,18 +88,18 @@ export const Title = ({ children, to, more }: { children: string; to?: string; m
   <div className="title"><h2>{children}</h2>{to && <Link to={to}>{more ?? t('সব দেখুন')} <Icon name="arrow" size={17} /></Link>}</div>
 );
 
-export function Apply() {
+export function Apply({ part }: { part: HomePart }) {
   const s = useSettings();
   return (
     <section className="apply"><div className="wrap">
-      <div><h2>{s.admissionOpen ? t('ঘরে বসেই ভর্তির আবেদন') : t('ভর্তির আবেদনের অবস্থা জানুন')}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? t('আবেদন শুরু করুন') : t('অবস্থা দেখুন')} <Icon name="arrow" size={18} /></Link></div>
+      <div><h2>{heading(part, s.admissionOpen ? t('ঘরে বসেই ভর্তির আবেদন') : t('ভর্তির আবেদনের অবস্থা জানুন'))}</h2><Link className="btn gold" to="/admission">{s.admissionOpen ? t('আবেদন শুরু করুন') : t('অবস্থা দেখুন')} <Icon name="arrow" size={18} /></Link></div>
       <ol><li><b>{t('ফরম পূরণ করুন')}</b>{t('মোবাইল থেকেই নাম, ঠিকানা ও এসএসসির তথ্য দিন।')}</li><li><b>{t('কোড লিখে রাখুন')}</b>{t('জমা দিলেই একটি ট্র্যাকিং কোড পাবেন।')}</li><li><b>{t('অবস্থা জানুন')}</b>{t('কোড দিয়ে যেকোনো সময় ফল দেখুন।')}</li></ol>
     </div></section>
   );
 }
-export const Directory = () => (
+export const Directory = ({ part }: { part: HomePart }) => (
   <section className="section directory"><div className="wrap">
-    <Title>{t('একাডেমিক কর্নার')}</Title>
+    <Title>{heading(part, t('একাডেমিক কর্নার'))}</Title>
     <div className="cards three">{CORNER.map((c) => <section key={c.title}><h3><Icon name={c.icon} size={26} />{tr(c.title)}</h3><ul>{c.links.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul></section>)}</div>
     <h3 className="official">{t('গুরুত্বপূর্ণ লিংক')}</h3>
     <ul className="links">{OFFICIAL.map(([l, u]) => <li key={u}><Go to={u}>{l}</Go></li>)}</ul>
@@ -110,76 +108,92 @@ export const Directory = () => (
 
 export function Home() {
   const s = useSettings();
+  const home = useHome('classic');
+  const part = (id: string) => home.parts.find((p) => p.id === id);
+  // Nothing is fetched for parts that are switched off.
+  const need = (id: string, filter: Filter) => (part(id) ? filter : null);
   const latest = useList('notices', { sort: ['date', 'desc'], limit: 30 });
   const pinned = useList('notices', { where: ['pinned', true] });
   const all = latest.data && [...(pinned.data ?? []), ...latest.data.filter((n) => !n.pinned)].filter(isCurrent).sort((a, b) => Number(b.pinned) - Number(a.pinned) || byDate(a, b));
-  const courses = useList('courses');
-  const teachers = useList('teachers', { sort: ['order', 'asc'], limit: 12 });
+  const courses = useList('courses', need('courses', {}));
+  const teachers = useList('teachers', need('teachers', { sort: ['order', 'asc'], limit: Math.max(12, (part('teachers')?.count ?? 0) * 2) }));
   // A few extra, because items waiting for their day come back too.
-  const news = useList('news', { sort: ['date', 'desc'], limit: 9 });
-  const top = useList('news', { where: ['featured', true] }).data?.filter(isPublished)[0];
+  const news = useList('news', need('news', { sort: ['date', 'desc'], limit: 6 + (part('news')?.count || 3) }));
+  const top = useList('news', need('news', { where: ['featured', true] })).data?.filter(isPublished)[0];
   const events = useUpcoming(3);
-  const albums = useList('albums', { sort: ['date', 'desc'], limit: 8 });
-  const gallery = useList('gallery', { sort: ['date', 'desc'], limit: 5 });
-  const videos = useList('videos', { sort: ['date', 'desc'], limit: 4 }).data ?? [];
-  const lead = useList('videos', { where: ['featured', true] }).data?.[0] ?? videos[0];
+  const albums = useList('albums', need('gallery', { sort: ['date', 'desc'], limit: 8 }));
+  const gallery = useList('gallery', need('gallery', { sort: ['date', 'desc'], limit: 5 }));
+  const videos = useList('videos', need('gallery', { sort: ['date', 'desc'], limit: 4 })).data ?? [];
+  const lead = useList('videos', need('gallery', { where: ['featured', true] })).data?.[0] ?? videos[0];
   const shownAlbums = albums.data?.filter((a) => a.count > 0).slice(0, 4) ?? [];
-  return (
-    <>
-      <Ticker rows={(all ?? []).slice(0, 6)} />
-      <Hero />
-      <nav className="wrap services" aria-label={t('দ্রুত সেবা')}>{SERVICES.map(([l, u, icon]) => <Link key={u} to={u}><Icon name={icon} size={34} />{tr(l)}</Link>)}</nav>
-
-      <div className="wrap front">
+  const views: Record<string, (p: HomePart, first: boolean) => ReactNode> = {
+    buttons: (_, first) => <Services rows={home.buttons} up={first} />,
+    notices: (p) => (
         <section>
-          <Title to="/notices" more={t('সকল নোটিশ')}>{t('নোটিশ বোর্ড')}</Title>
+          <Title to="/notices" more={t('সকল নোটিশ')}>{heading(p, t('নোটিশ বোর্ড'))}</Title>
           <Each q={{ ...latest, data: all }} empty={t('এখনো কোনো নোটিশ নেই।')}>{([first, ...rest]) => (
             <div className="board">
               <Link className="lead-notice" to={`/notices/${keyOf(first)}`}><DateBadge iso={first.date} /><span><b>{first.pinned ? t('গুরুত্বপূর্ণ') : t('সর্বশেষ')}</b><strong>{local(first, 'title')}</strong><small>{tr(first.category)}</small></span><Views n={first.views} /></Link>
-              <ul className="notices">{rest.slice(0, 6).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
+              <ul className="notices">{rest.slice(0, p.count ? p.count - 1 : 6).map((n) => <NoticeRow key={n.id} n={n} />)}</ul>
             </div>
           )}</Each>
         </section>
+    ),
+    principal: (p) => (
         <section className="principal">
           <Avatar src={s.principalPhoto} name={local(s, 'principalName')} />
-          <h2>{t('অধ্যক্ষের বাণী')}</h2>
+          <h2>{heading(p, t('অধ্যক্ষের বাণী'))}</h2>
           <p className="message">{local(s, 'principalMessage')}</p>
           <p><b>{local(s, 'principalName')}</b><br /><small>{t('অধ্যক্ষ')}</small></p>
           <Link to="/principal">{t('পুরো বাণী পড়ুন')}{' '}<Icon name="arrow" size={17} /></Link>
         </section>
-      </div>
-
+    ),
+    courses: (p) => (
       <section className="doors"><div className="wrap">
-        <h2>{t('কোন কোর্সে পড়তে চান?')}</h2>
+        <h2>{heading(p, t('কোন কোর্সে পড়তে চান?'))}</h2>
         <Each q={courses} empty={t('কোর্সের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => (
           <div className="door-row">{[...rows].sort(byOrder).map((c) => <Link key={c.id} to="/courses" className="door"><strong>{local(c, 'name')}</strong><p>{local(c, 'description')}</p><span>{t('বিস্তারিত')}{' '}<Icon name="arrow" size={17} /></span></Link>)}</div>
         )}</Each>
       </div></section>
-
-      <Apply />
-
+    ),
+    apply: (p) => <Apply part={p} />,
+    teachers: (p) => (
       <section className="section"><div className="wrap">
-        <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{t('আমাদের শিক্ষকমন্ডলী')}</Title>
-        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <div className="cards four">{rows.slice(0, 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
+        <Title to="/people/teacher" more={t('সকল শিক্ষক')}>{heading(p, t('আমাদের শিক্ষকমন্ডলী'))}</Title>
+        <Each q={{ ...teachers, data: teachers.data?.filter((t) => t.kind === 'teacher') }} empty={t('শিক্ষকদের তথ্য শীঘ্রই যোগ করা হবে।')}>{(rows) => <div className="cards four">{rows.slice(0, p.count || 4).map((t) => <Person key={t.id} t={t} />)}</div>}</Each>
       </div></section>
-
+    ),
+    news: (p) => (
       <section className="section pale"><div className="wrap">
-        <Title to="/news" more={t('সব সংবাদ')}>{t('সংবাদ ও আয়োজন')}</Title>
-        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, 3) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
+        <Title to="/news" more={t('সব সংবাদ')}>{heading(p, t('সংবাদ ও আয়োজন'))}</Title>
+        <Each q={{ ...news, data: news.data && [...(top ? [top] : []), ...news.data.filter((n) => isPublished(n) && n.id !== top?.id)].slice(0, p.count || 3) }} empty={t('এখনো কোনো সংবাদ নেই।')}>{(rows) => <div className="news-grid">{rows.map((n) => <NewsCard key={n.id} n={n} />)}</div>}</Each>
         {events.length > 0 && <><h3 className="sub">{t('আসন্ন অনুষ্ঠান')}</h3><Events rows={events} /></>}
       </div></section>
-
+    ),
+    gallery: (p) => <>
       <section className="section"><div className="wrap">
-        <Title to="/gallery" more={t('পুরো গ্যালারী')}>{t('কলেজের মুহূর্ত')}</Title>
+        <Title to="/gallery" more={t('পুরো গ্যালারী')}>{heading(p, t('কলেজের মুহূর্ত'))}</Title>
         {shownAlbums.length ? <div className="albums">{shownAlbums.map((a) => <PhotoAlbum key={a.id} a={a} />)}</div> : <Each q={gallery} empty={t('এখনো কোনো ছবি যোগ করা হয়নি।')}>{(rows) => <div className="mosaic">{rows.map((p) => <Link key={p.id} to="/gallery"><img src={p.image} alt="" loading="lazy" /><span>{local(p, 'title')}</span></Link>)}</div>}</Each>}
       </div></section>
-
       {lead && <section className="section video-band"><div className="wrap">
         <Title to="/videos" more={t('সব ভিডিও')}>{t('ভিডিও গ্যালারি')}</Title>
         <div className={videos.length > 1 ? 'video-home' : 'video-one'}><VideoCard video={lead} />{videos.length > 1 && <div>{videos.filter((v) => v.id !== lead.id).slice(0, 3).map((v) => <VideoCard key={v.id} video={v} />)}</div>}</div>
       </div></section>}
-
-      <Directory />
+    </>,
+    corner: (p) => <Directory part={p} />,
+  };
+  // The notice board and the principal share a row when they are neighbours.
+  const side = (id?: string) => id === 'notices' || id === 'principal';
+  return (
+    <>
+      {home.ticker && <Ticker rows={(all ?? []).slice(0, 6)} />}
+      <Hero />
+      {home.parts.map((p, k) => {
+        const next = home.parts[k + 1], pair = side(p.id) && side(next?.id);
+        if (side(p.id) && side(home.parts[k - 1]?.id)) return null; // drawn with the one before
+        if (side(p.id)) return <div key="front" className={`wrap front ${pair ? p.id === 'principal' ? 'flip' : '' : 'alone'}`}><div data-part={p.id}>{views[p.id](p, false)}</div>{pair && <div data-part={next.id}>{views[next.id](next, false)}</div>}</div>;
+        return <div key={p.id} data-part={p.id}>{p.own ? <OwnPart part={p} /> : views[p.id](p, k === 0)}</div>;
+      })}
     </>
   );
 }

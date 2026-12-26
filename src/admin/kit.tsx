@@ -18,7 +18,7 @@ const PATHS = {
   prev: 'M15 6l-6 6 6 6', next: 'M9 6l6 6-6 6', download: 'M12 4v11M7 11l5 5 5-5M4 20h16', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', phone: 'M5 4h4l2 5-3 2a12 12 0 005 5l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z',
   chat: 'M4 5h16v11H9l-5 4z', close: 'M6 6l12 12M18 6L6 18', person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', key: 'M8 19a4 4 0 100-8 4 4 0 000 8zM11 12l9-9M16 7l3 3', alert: 'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 010 6',
   cloud: 'M7 18a4 4 0 01-.5-8 6 6 0 0111.500 1.500A3.500 3.500 0 0117.500 18zM12 17v-6M9.500 13L12 10.500l2.500 2.500', link: 'M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1', video: 'M4 6h11v12H4zM15 10l5-3v10l-5-3', folder: 'M3 6h6l2 3h10v10H3z', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
-  menu: 'M4 6h16M4 12h16M4 18h16', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10',
+  menu: 'M4 6h16M4 12h16M4 18h16', layout: 'M4 4h16v5H4zM4 13h9v7H4zM17 13h3v7h-3z', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10',
 };
 export type GlyphName = keyof typeof PATHS;
 export const I = ({ n, size = 20 }: { n: GlyphName; size?: number }) => <Glyph d={PATHS[n]} size={size} />;

@@ -80,7 +80,15 @@ export type Settings = Doc & {
   slideSeconds?: string; slideEffect?: 'fade' | 'slide' | 'zoom';
   /** Lets admins pick from Google Photos. Public by design, not a secret. */
   googleClientId?: string;
+  /** How the home page is arranged; the original arrangement when never changed. */
+  home?: HomeLayout;
 };
+/** One shortcut under the slider. `to` is a page of the site, a web address or `tel:`. */
+export type HomeButton = { id: string; name: string; nameEn?: string; icon: string; to: string; on?: boolean; gold?: boolean; from?: string; till?: string };
+/** A part of the home page: one of the site's own (see lib/home.ts), or with `own` one the college wrote. Empty headings and counts mean the usual ones. */
+export type HomePart = { id: string; on?: boolean; title?: string; titleEn?: string; count?: number;
+  own?: 'photo' | 'text' | 'blue'; text?: string; textEn?: string; image?: string; photoId?: string; button?: string; buttonEn?: string; link?: string };
+export type HomeLayout = { ticker: boolean; buttons: HomeButton[]; parts: HomePart[] };
 
 /** Kept beside the college's details, as `settings/seo`. Read by the functions in api/. */
 export type SeoLook = { sep?: string; short?: string; bare?: boolean; homeTitle?: string; homeText?: string; sections?: Record<string, { title: string; text: string }>;

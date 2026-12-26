@@ -19,6 +19,7 @@ const PATHS = {
   folder: 'M3 6h7l2 2h9v11H3z', form: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
 };
 export type IconName = keyof typeof PATHS;
+export const isIcon = (name: string): name is IconName => Object.hasOwn(PATHS, name);
 export const Icon = ({ name, size }: { name: IconName; size?: number }) => <Glyph d={PATHS[name]} size={size} />;
 export const Glyph = ({ d, size = 20 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -8,6 +8,7 @@ import { Icon, Loading, Logo } from '../ui';
 import { Admissions } from './Admissions';
 import { Crud } from './Crud';
 import { Dashboard } from './Dashboard';
+import { HomeEditor } from './HomeEditor';
 import { can, Empty, Face, Feedback, I, isOwner, Me, type GlyphName } from './kit';
 import { PadPage } from './Pad';
 import { ActivityPage, Profile, Users } from './People';
@@ -23,7 +24,7 @@ const TONES: Record<Area, string> = { website: 'blue', admissions: 'maroon', stu
 const crud = (col: Col): Section => { const s = schemas.find((x) => x.col === col)!; return { to: col, title: s.title, icon: s.icon, need: s.area, tone: TONES[s.area], View: () => <Crud key={col} schema={s} /> }; };
 const groups: [string, Section[]][] = [
   ['', [{ to: '', title: 'ড্যাশবোর্ড', icon: 'home', tone: 'blue', View: Dashboard }, { to: 'admissions', title: 'ভর্তির আবেদন', icon: 'inbox', need: 'admissions', tone: 'maroon', View: Admissions }]],
-  ['ওয়েবসাইট', [{ to: 'design', title: 'ওয়েবসাইট ডিজাইন', icon: 'site', need: 'owner', tone: TONES.website, View: Designs }, { to: 'seo', title: 'SEO', icon: 'search', need: 'website', tone: TONES.website, View: SeoPage }, { to: 'pad', title: 'কলেজের প্যাড', icon: 'print', need: 'owner', tone: TONES.website, View: PadPage }, { ...crud('slides'), View: Slides }, ...(['notices', 'news', 'events'] as const).map(crud), { to: 'gallery', title: 'ছবির গ্যালারি', icon: 'photo', need: 'website', tone: TONES.website, View: Gallery }, { ...crud('videos'), View: Videos }, { ...crud('teachers'), View: Staff }, ...(['courses', 'pages', 'routines', 'files'] as const).map(crud)]],
+  ['ওয়েবসাইট', [{ to: 'design', title: 'ওয়েবসাইট ডিজাইন', icon: 'site', need: 'owner', tone: TONES.website, View: Designs }, { to: 'home', title: 'হোম পাতা সাজান', icon: 'layout', need: 'owner', tone: TONES.website, View: HomeEditor }, { to: 'seo', title: 'SEO', icon: 'search', need: 'website', tone: TONES.website, View: SeoPage }, { to: 'pad', title: 'কলেজের প্যাড', icon: 'print', need: 'owner', tone: TONES.website, View: PadPage }, { ...crud('slides'), View: Slides }, ...(['notices', 'news', 'events'] as const).map(crud), { to: 'gallery', title: 'ছবির গ্যালারি', icon: 'photo', need: 'website', tone: TONES.website, View: Gallery }, { ...crud('videos'), View: Videos }, { ...crud('teachers'), View: Staff }, ...(['courses', 'pages', 'routines', 'files'] as const).map(crud)]],
   ['শিক্ষার্থী', (['students', 'results', 'attendance', 'fees'] as const).map(crud)],
   ['সেটিংস', [{ to: 'settings', title: 'কলেজের তথ্য', icon: 'gear', need: 'owner', tone: 'gold', View: Settings }, { to: 'users', title: 'ইউজার', icon: 'shield', need: 'owner', tone: 'gold', View: Users },
     { to: 'activity', title: 'কার্যক্রম', icon: 'log', tone: 'gold', View: ActivityPage }, { to: 'profile', title: 'আমার প্রোফাইল', icon: 'person', tone: 'gold', View: Profile }]],
