@@ -41,9 +41,12 @@ button { cursor: pointer; }
 .brand strong, .brand em, .brand small { display: block; }
 .brand strong { font: 400 clamp(1.5rem, 3.6vw, 2.55rem)/1.3 var(--display); color: var(--heading); }
 .brand em { font-style: normal; font-weight: 600; letter-spacing: .01em; line-height: 1.4; color: var(--blue); } .brand small { font-size: .95rem; }
-.logo { flex: none; }
+.logo { flex: none; object-fit: contain; } .brand .logo { width: 112px; height: 112px; }
 .nav { background: var(--navy); position: sticky; top: 0; z-index: 10; }
 .nav .burger { display: none; }
+/* The logo hangs a little below the bar, so it can be large without making the bar taller. */
+.nav-brand, .nav a.nav-brand { position: absolute; z-index: 1; left: 0; top: 5px; padding: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #fff, 0 3px 12px #02183466; opacity: 0; visibility: hidden; transform: translateY(-14px) scale(.8); transition: opacity .25s, transform .25s, visibility .25s; } .nav-brand .logo { display: block; width: 66px; height: 66px; } .nav-brand b { display: none; }
+.nav.past a.nav-brand { opacity: 1; visibility: visible; transform: none; } .nav .wrap { position: relative; } .nav .wrap > ul { transition: padding-left .25s; } .nav.past .wrap > ul { padding-left: 82px; }
 .nav .wrap > ul { display: flex; flex-wrap: wrap; margin-left: -12px; }
 .nav li { position: relative; }
 .nav a, .nav button { display: flex; align-items: center; gap: 4px; padding: 12px 13px; border: 0; background: none; color: #fff; text-decoration: none; white-space: nowrap; font-size: 1rem; }
@@ -117,8 +120,11 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 .profile { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; margin-bottom: 28px; } .profile .btn { margin-left: auto; }
 .fees { display: grid; gap: 12px; } .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; } .row > :first-child { flex: 1; } .row small { display: block; } .row + .scroll { margin-top: 14px; }
 
+@media (min-width: 1000px) and (max-width: 1180px) { .nav .wrap > ul > li > :is(a, button) { padding: 12px 8px; } }
 @media (hover: hover) and (min-width: 1000px) { .nav li:hover > ul { display: block; } }
 @media (max-width: 999px) {
+  .nav a.nav-brand { left: auto; right: 0; top: 3px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 104px); border-radius: 0; background: none; box-shadow: none; } .nav-brand:hover { background: none; } .nav-brand b { display: block; overflow: hidden; text-overflow: ellipsis; font: 400 1.12rem/1.4 var(--display); }
+  .nav-brand .logo { width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #fff, 0 3px 10px #02183466; } .nav.past .wrap > ul { padding-left: 0; }
   .nav .burger { display: flex; } .nav .wrap > ul { display: none; margin: 0; } .nav .wrap > ul.open { display: block; max-height: calc(100vh - 60px); overflow-y: auto; padding-bottom: 10px; }
   .nav .wrap > ul button, .nav .wrap > ul a { width: 100%; } .nav li ul { position: static; box-shadow: none; }
   .front, .two-col, .apply .wrap { grid-template-columns: minmax(0, 1fr); gap: 40px; } .four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .footer-grid { grid-template-columns: 1fr 1fr; }
@@ -128,7 +134,8 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 }
 @media (max-width: 760px) {
   .three, .fields, .news-grid, .apply ol { grid-template-columns: minmax(0, 1fr); } .cards.four { gap: 28px 18px; }
-  .masthead .btn { display: none; } .masthead .wrap { padding: 12px 0; } .brand { gap: 12px; } .brand .logo { width: 50px; height: 50px; } .brand strong { font-size: clamp(1.15rem, 5.6vw, 1.7rem); } .brand em { font-size: .92rem; } .brand small { font-size: .82rem; }
+  .nav-brand b { white-space: normal; text-align: right; text-wrap: balance; font-size: 1rem; line-height: 1.3; }
+  .masthead .btn { display: none; } .masthead .wrap { padding: 12px 0; } .brand { gap: 12px; } .brand .logo { width: 62px; height: 62px; } .brand strong { font-size: clamp(1.15rem, 5.6vw, 1.7rem); } .brand em { font-size: .92rem; } .brand small { font-size: .82rem; }
   .views { flex-direction: column; min-width: 34px; gap: 0; justify-content: center; line-height: 1.3; } .prose .views { flex-direction: row; gap: 5px; }
   .section, .apply { padding: 48px 0; } .front { padding: 44px 0 52px; } .services a { font-size: .95rem; } .notices a { gap: 12px; padding: 12px 14px; } .lead-notice { padding: 18px 14px; gap: 14px; } .lead-notice strong { font-size: 1.28rem; }
   .doors { padding-top: 48px; } .door-row { gap: 10px; } .door { min-height: 218px; padding: 66px 10px 20px; box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 6px #d8c79f; } .door strong { font-size: clamp(1.08rem, 5vw, 1.5rem); } .door p { display: none; } .door span { margin-top: auto; padding-top: 12px; font-size: .92rem; gap: 3px; } .apply li { display: grid; grid-template-columns: 48px 1fr; } .apply li::before { grid-row: span 2; line-height: 1; }

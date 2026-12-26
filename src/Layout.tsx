@@ -21,6 +21,10 @@ export function Layout() {
   const [open, setOpen] = useState('');
   const [sheet, setSheet] = useState(false);
   const nav = useRef<HTMLElement>(null);
+  // Once the header has scrolled away, the menu bar carries the logo.
+  const head = useRef<HTMLElement>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => { const eye = new IntersectionObserver((seen) => setPast(!seen[seen.length - 1].isIntersecting)); eye.observe(head.current!); return () => eye.disconnect(); }, []);
 
   useEffect(() => { setMenu(false); setOpen(''); setSheet(false); }, [location]);
   useLayoutEffect(() => {
@@ -71,13 +75,14 @@ export function Layout() {
         <Controls />
         <Link to={account.to}><Icon name="person" size={16} /> {account.label}</Link>
       </div></div>
-      <header className="masthead"><div className="wrap">
+      <header className="masthead" ref={head}><div className="wrap">
         <Link to="/" className="brand"><Logo /><span><strong>{local(s, 'name')}</strong>{s.nameEn && (activeLang() === 'en' ? <em lang="bn">{s.name}</em> : <em lang="en">{s.nameEn}</em>)}{facts && <small>{facts}</small>}</span></Link>
         <Link to="/admission" className="btn gold">{t('ভর্তির আবেদন')}{' '}<Icon name="arrow" size={18} /></Link>
       </div></header>
-      <nav className="nav" ref={nav} aria-label={t('প্রধান মেনু')}>
+      <nav className={`nav${past ? ' past' : ''}`} ref={nav} aria-label={t('প্রধান মেনু')}>
         <div className="wrap">
           <button className="burger" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} />{' '}{t('মেনু')}</button>
+          <Link to="/" className="nav-brand" aria-label={t('হোম')}><b>{local(s, 'name')}</b><Logo /></Link>
           <ul className={menu ? 'open' : ''}>
             {entries.map((e) => 'to' in e
               ? <li key={e.label}><NavLink to={e.to} end>{e.label}</NavLink></li>
