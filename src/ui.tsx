@@ -16,7 +16,7 @@ const PATHS = {
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', book: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', exam: 'M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4', award: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8',
   play: 'M8 5l11 7-11 7z', save: 'M12 4v11M7 11l5 5 5-5M5 20h14', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4', share: 'M8 12l8-5M8 12l8 5M6 14a2 2 0 100-4 2 2 0 000 4zM18 8a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',
-  folder: 'M3 6h7l2 2h9v11H3z', form: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+  folder: 'M3 6h7l2 2h9v11H3z', headset: 'M4 15v-3a8 8 0 0116 0v3M4 14h3v6H6a2 2 0 01-2-2zM20 14h-3v6h1a2 2 0 002-2zM18 20c0 1.500-1.500 2-4 2', form: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
 };
 export type IconName = keyof typeof PATHS;
 export const isIcon = (name: string): name is IconName => Object.hasOwn(PATHS, name);

@@ -67,7 +67,7 @@ export const settingsTabs: { id: string; label: string; icon: GlyphName; note?: 
     { key: 'tagline', label: 'হোমের মূল বাক্য', optional: true, bi: true, wide: true },
     { key: 'logo', label: 'লোগো', type: 'image', optional: true, size: [240, 60_000], png: true, hint: 'স্বচ্ছ (transparent) PNG সবচেয়ে ভালো' }] },
   { id: 'contact', label: 'যোগাযোগ', icon: 'phone', fields: [
-    { key: 'phone', label: 'ফোন', optional: true, hint: 'ভাসমান কল বাটনেও লাগবে' }, { key: 'whatsapp', label: 'WhatsApp নম্বর', optional: true, hint: 'ভাসমান WhatsApp বাটনে লাগবে' },
+    { key: 'phone', label: 'ফোন', optional: true, hint: 'কলেজের সাধারণ নম্বর। হেল্পলাইনের নম্বরগুলো মেনুর "হেল্পলাইন" থেকে ঠিক করুন' }, { key: 'whatsapp', label: 'WhatsApp নম্বর', optional: true, hint: 'কলেজের সাধারণ WhatsApp' },
     { key: 'email', label: 'ইমেইল', type: 'email', optional: true }, { key: 'address', label: 'ঠিকানা', optional: true, bi: true },
     { key: 'facebook', label: 'Facebook পেজের লিংক', type: 'url', optional: true }, { key: 'youtube', label: 'YouTube চ্যানেলের লিংক', type: 'url', optional: true }, { key: 'map', label: 'Google Map লিংক', type: 'url', optional: true }] },
   { id: 'principal', label: 'অধ্যক্ষ', icon: 'person', fields: [

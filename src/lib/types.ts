@@ -82,7 +82,10 @@ export type Settings = Doc & {
   googleClientId?: string;
   /** How the home page is arranged; the original arrangement when never changed. */
   home?: HomeLayout;
+  /** People visitors can call or write to. Public. The general numbers serve until this is first saved. */
+  helplines?: HelpContact[];
 };
+export type HelpContact = { id: string; name: string; nameEn?: string; role?: string; roleEn?: string; phone?: string; whatsapp?: string; on?: boolean };
 /** One shortcut under the slider. `to` is a page of the site, a web address or `tel:`. */
 export type HomeButton = { id: string; name: string; nameEn?: string; icon: string; to: string; on?: boolean; gold?: boolean; from?: string; till?: string };
 /** A part of the home page: one of the site's own (see lib/home.ts), or with `own` one the college wrote. Empty headings and counts mean the usual ones. */

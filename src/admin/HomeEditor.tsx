@@ -125,8 +125,8 @@ function Editor({ saved, design, open: admitting, save }: { saved?: HomeLayout; 
   </div>;
 }
 
-const Toggle = ({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) => <button type="button" className="toggle" role="switch" aria-checked={on} aria-label={`${label}: দেখাবে`} onClick={() => set(!on)} />;
-const Text = ({ label, value = '', hint, set, area }: { label: string; value?: string; hint?: string; set: (v: string) => void; area?: boolean }) => <label className="field"><span>{label}</span>
+export const Toggle = ({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) => <button type="button" className="toggle" role="switch" aria-checked={on} aria-label={`${label}: দেখাবে`} onClick={() => set(!on)} />;
+export const Text = ({ label, value = '', hint, set, area }: { label: string; value?: string; hint?: string; set: (v: string) => void; area?: boolean }) => <label className="field"><span>{label}</span>
   {area ? <textarea rows={5} maxLength={3000} value={value} onChange={(e) => set(e.target.value)} /> : <input value={value} maxLength={80} placeholder={hint} onChange={(e) => set(e.target.value)} />}</label>;
 
 function OwnFields({ part: p, set, photo, children }: { part: HomePart; set: (d: Partial<HomePart>) => void; photo: (f: File) => Promise<void>; children: ReactNode }) {
