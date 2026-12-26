@@ -69,7 +69,7 @@ function Roles({ part }: { part: HomePart }) {
     if (to === undefined) return;
     e.preventDefault(); setAt(to % 3); (line.current!.children[to % 3] as HTMLElement).focus();
   };
-  return <section className="asker"><div className="wrap">
+  return <section className="role-band"><div className="wrap">
     <div><h2>{heading(part, t('আপনি কে?'))}</h2><div className="roles" role="tablist" aria-label={t('আপনি কে?')} ref={line} onKeyDown={keys}>{list.map(([name, icon], k) => <button key={icon} role="tab" id={`role-${k}`} aria-controls="role-tasks" aria-selected={k === at} tabIndex={k === at ? 0 : -1} onClick={() => setAt(k)}><Icon name={icon} size={22} />{name}</button>)}</div></div>
     <div className="tasks" id="role-tasks" role="tabpanel" aria-labelledby={`role-${at}`}>{list[at][2].map(([icon, title, note, to]) => <Link key={title} to={to}><Icon name={icon} size={28} /><span><b>{title}</b><small>{note}</small></span><Icon name="arrow" /></Link>)}</div>
   </div></section>;

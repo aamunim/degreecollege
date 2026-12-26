@@ -12,7 +12,7 @@ const inline = (file) => `data:image/svg+xml;base64,${readFileSync(`public/${fil
 const icon = inline('favicon.svg');
 const css = output.filter((f) => f.fileName.endsWith('.css')).map((f) => String(f.source)).join('')
   .replace(/,\s*url\("?data:font\/woff;[^)]*\)\s*format\("?woff"?\)/g, ''); // every browser here reads woff2
-const js = scripts[0].code.replaceAll('/favicon.svg', icon).replaceAll('/campus.svg', inline('campus.svg')).replaceAll('</script', '<\\/script');
+const js = scripts[0].code.replaceAll('/favicon.svg', icon).replaceAll('/campus.svg', inline('campus.svg')).replaceAll('/logo.svg', inline('logo.svg')).replaceAll('</script', '<\\/script');
 const html = readFileSync('index.html', 'utf8')
   .replace('/favicon.svg', icon)
   .replace(/\s*<script type="module"[^>]*><\/script>/, () => `\n<script type="module">${js}</script>`)
